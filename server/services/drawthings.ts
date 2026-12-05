@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AiApiConfig, ChatMode, PersonaRecord } from '../types.js';
+import type { AiApiConfig, ChatContextRecord, ChatMode, PersonaRecord } from '../types.js';
+import { parsePinnedFacts } from './promptBuilder.js';
 import { buildApiHeaders, buildEndpointUrl, parseJsonObject } from '../utils/httpConfig.js';
 
 function normalizeBaseUrl(url: string): string {
@@ -85,18 +86,61 @@ export async function fetchImageGenerationProgress(apiConfig: AiApiConfig): Prom
   }
 }
 
+/** Condense bound chat context and recent turns into a clean prompt snippet for image generation. */
+export function buildImageContextSnippet(
+  chatContext?: ChatContextRecord,
+  recentMessages?: Array<{ role: string; content: string }>
+): string {
+  const parts: string[] = [];
+
+  if (chatContext) {
+    const scenario = chatContext.scenario.trim();
+    if (scenario) {
+      parts.push(`scene context: ${scenario.slice(0, 180)}`);
+    }
+
+    const facts = parsePinnedFacts(chatContext.pinned_facts_json);
+    if (facts.length > 0) {
+      const factList = facts
+        .slice(0, 5)
+        .map((f) => `${f.label}: ${f.value}`)
+        .join(', ');
+      parts.push(`details: ${factList.slice(0, 180)}`);
+    }
+
+    const notes = chatContext.reference_notes.trim();
+    if (notes) {
+      parts.push(`notes: ${notes.slice(0, 140)}`);
+    }
+  }
+
+  if (recentMessages && recentMessages.length > 0) {
+    const snippetTurns = recentMessages
+      .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim().length > 0)
+      .slice(-4)
+      .map((m) => m.content.replace(/\s+/g, ' ').trim().slice(0, 90));
+    if (snippetTurns.length > 0) {
+      parts.push(`recent chat context: ${snippetTurns.join(' | ').slice(0, 260)}`);
+    }
+  }
+
+  return parts.join(', ');
+}
+
 /** Generate an image using Admin-configured Draw Things or generic image REST API settings. */
 export async function generateConfiguredImage(params: {
   apiConfig: AiApiConfig;
   prompt: string;
   mode: ChatMode;
   persona?: PersonaRecord;
+  chatContext?: ChatContextRecord;
+  recentMessages?: Array<{ role: string; content: string }>;
 }): Promise<{
   imageDataUrl: string;
   prompt: string;
   model: string;
 }> {
-  const { apiConfig, prompt, mode, persona } = params;
+  const { apiConfig, prompt, mode, persona, chatContext, recentMessages } = params;
   const defaultPath =
     apiConfig.provider_type === 'drawthings' ? '/sdapi/v1/txt2img' : '/v1/images/generations';
   const endpointUrl = buildEndpointUrl(
@@ -109,8 +153,12 @@ export async function generateConfiguredImage(params: {
   const shouldUsePersona = apiConfig.include_persona === 1 && Boolean(persona);
   const shouldKeepFaceSame = apiConfig.keep_face_same === 1 && Boolean(persona);
   const shouldUsePhiRatio = apiConfig.use_phi_beauty_ratio === 1;
+  const contextSnippet = buildImageContextSnippet(chatContext, recentMessages);
 
   const promptParts = [prompt.trim()];
+  if (contextSnippet) {
+    promptParts.push(contextSnippet);
+  }
   if (shouldUsePersona && persona) {
     promptParts.push(`featuring ${persona.name} (${persona.persona_gender}, ${persona.tagline})`);
   }
@@ -170,6 +218,7 @@ export async function generateConfiguredImage(params: {
           keep_face_same: shouldKeepFaceSame,
           use_phi_beauty_ratio: shouldUsePhiRatio,
           ...(apiConfig.model.trim() ? { model: apiConfig.model.trim() } : {}),
+          ...(contextSnippet ? { chat_context: contextSnippet } : {}),
           ...(shouldUsePersona && persona
             ? {
                 persona: {

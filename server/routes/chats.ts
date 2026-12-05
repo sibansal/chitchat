@@ -581,7 +581,21 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
+    await rememberFactsFromMessage(db, chat.id, userText);
+
     const apiConfig = await resolveApiConfig(db, 'image');
+    const contextRow = await getChatContext(db, chat.id);
+    const priorMessages = await db.query<{
+      role: 'user' | 'assistant' | 'system';
+      content: string;
+      guardrail_triggered: string;
+    }>(
+      'SELECT role, content, guardrail_triggered FROM messages WHERE chat_id = $1 AND id <> $2 ORDER BY created_at DESC LIMIT 24',
+      [chat.id, userMsgId]
+    );
+    priorMessages.reverse();
+
+    const cleanRecent = priorMessages.filter((m) => m.guardrail_triggered === 'none');
 
     try {
       const imgResult = await generateConfiguredImage({
@@ -589,11 +603,55 @@ export function createChatsRouter(db: DbClient): Router {
         prompt: parsed.data.prompt,
         mode: chat.mode,
         persona,
+        chatContext: contextRow,
+        recentMessages: cleanRecent,
       });
+
+      // Ask active Chat API to write a natural contextual reply accompanying the photo (never "Here you go!").
+      let caption = '';
+      try {
+        const chatApiConfig = await resolveApiConfig(db, 'chat');
+        const olderRecap = buildOlderTurnsRecap(cleanRecent.slice(0, Math.max(0, cleanRecent.length - 12)));
+        const systemPrompt = buildSystemPrompt({
+          persona,
+          mode: chat.mode,
+          userDisplayName: user.display_name,
+          userGender: user.gender,
+          context: contextRow,
+          olderRecap,
+        });
+        const captionPrompt =
+          `[System instruction: You just took and sent a photo to ${user.display_name} matching their request: "${userText}". ` +
+          `Write one short, natural in-character chat message reacting to sending this photo in the current conversation. ` +
+          `Never say "Here you go" or mention being an AI.]`;
+        const captionMessages = normalizeMessagesForLlm(systemPrompt, [
+          ...cleanRecent.slice(-12),
+          { role: 'user', content: captionPrompt },
+        ]);
+        const captionResult = await streamChatCompletion({
+          apiConfig: chatApiConfig,
+          messages: captionMessages,
+          onToken: () => {},
+        });
+        const cleaned = captionResult.fullText.trim().replace(/^["']|["']$/g, '').trim();
+        if (cleaned && !/^here you go[.!]*$/i.test(cleaned)) {
+          caption = cleaned;
+        }
+        if (captionResult.promptTokens > 0 || captionResult.completionTokens > 0) {
+          await recordChatUsage(db, {
+            userId: user.id,
+            chatId: chat.id,
+            model: captionResult.model,
+            promptTokens: captionResult.promptTokens,
+            completionTokens: captionResult.completionTokens,
+          });
+        }
+      } catch {
+        // Keep image delivery working cleanly even if the text Chat API is offline.
+      }
 
       const assistantMsgId = randomUUID();
       const replyTime = new Date().toISOString();
-      const caption = 'Here you go!';
 
       await db.execute(
         `INSERT INTO messages (

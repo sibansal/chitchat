@@ -104,7 +104,8 @@ chitchat/
 1. The user enters an image prompt, taps the camera icon, or sends `/imagine <prompt>`.
 2. The browser shows `ImageLoadingCard` (`public/loading-image.gif` or blurred live preview) with a progress bar.
 3. The backend checks hard safety guardrails and mode rules on the image prompt.
-4. The backend calls the active Image AI endpoint (`drawthings` or `generic_image`).
+4. The backend attaches bound chat context (`scenario`, pinned facts, notes) and recent chat turns to the image request, then calls the active Image AI endpoint (`drawthings` or `generic_image`).
 5. The image service returns a Base64 PNG string or converts a remote image response.
-6. The backend stores the message and image metadata, deducts image token credits, and returns the image.
-7. The browser shows the final photo in the chat bubble and caches a user's first generated photo per persona in `dpCache.ts`.
+6. The backend calls the active Chat AI API with the chat context and recent turns to write an in-character caption message for the photo (never static `Here you go!`).
+7. The backend stores the message and image metadata, deducts image token credits, and returns the image.
+8. The browser shows the final photo with the generated reply in the chat bubble and caches a user's first generated photo per persona in `dpCache.ts`.

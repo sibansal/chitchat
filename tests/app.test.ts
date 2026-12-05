@@ -252,14 +252,23 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(capturedChatBody.top_p).toBe(0.92);
     expect(capturedChatHeaders['X-Tenant']).toBe('chitchat');
 
-    // 4. Verify safe chat uses negative_prompt_safe, persona, keep_face_same, and hides prompt from user UI
+    // 4. Verify safe chat uses negative_prompt_safe, persona, keep_face_same, chat context, Chat API caption, and hides prompt
     let capturedSafeImgBody: Record<string, unknown> = {};
-    globalThis.fetch = vi.fn(async (_url, init) => {
-      capturedSafeImgBody = JSON.parse(String(init?.body ?? '{}'));
-      return new Response(JSON.stringify({ images: ['ZmFrZV9pbWc='] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const targetUrl = String(url);
+      if (targetUrl.includes('/sdapi/v1/txt2img')) {
+        capturedSafeImgBody = JSON.parse(String(init?.body ?? '{}'));
+        return new Response(JSON.stringify({ images: ['ZmFrZV9pbWc='] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Caught that rainy Bandra window glow for you!' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
     }) as unknown as typeof fetch;
 
     const safeImgRes = await request(app)
@@ -267,12 +276,16 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .set('Authorization', `Bearer ${alexToken}`)
       .send({ prompt: 'cafe window in rain' });
     expect(safeImgRes.status).toBe(200);
-    expect(safeImgRes.body.assistantMessage.content).toBe('Here you go!');
+    expect(safeImgRes.body.assistantMessage.content).toBe(
+      'Caught that rainy Bandra window glow for you!'
+    );
+    expect(safeImgRes.body.assistantMessage.content).not.toBe('Here you go!');
     expect(safeImgRes.body.assistantMessage.image_prompt).toBeNull();
     expect(capturedSafeImgBody.width).toBe(1024);
     expect(capturedSafeImgBody.height).toBe(576);
     expect(capturedSafeImgBody.sampler_name).toBe('UniPC');
     expect(capturedSafeImgBody.negative_prompt).toBe('blurry, safe-filter-block, nsfw');
+    expect(String(capturedSafeImgBody.prompt)).toContain('Testing active admin chat config');
     expect(String(capturedSafeImgBody.prompt)).toContain('Aanya Sharma');
     expect(String(capturedSafeImgBody.prompt)).toContain('consistent facial identity');
     expect(String(capturedSafeImgBody.prompt)).toContain('phi 1.618 golden ratio');
@@ -295,12 +308,19 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     const privateChatId = safeChatId;
 
     let capturedPrivateImgBody: Record<string, unknown> = {};
-    globalThis.fetch = vi.fn(async (_url, init) => {
-      capturedPrivateImgBody = JSON.parse(String(init?.body ?? '{}'));
-      return new Response(JSON.stringify({ images: ['ZmFrZV9pbWc='] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const targetUrl = String(url);
+      if (targetUrl.includes('/sdapi/v1/txt2img')) {
+        capturedPrivateImgBody = JSON.parse(String(init?.body ?? '{}'));
+        return new Response(JSON.stringify({ images: ['ZmFrZV9pbWc='] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Midnight view from the balcony.' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
     }) as unknown as typeof fetch;
 
     const privateImgRes = await request(app)
