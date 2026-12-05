@@ -73,7 +73,7 @@ export function App() {
   if (authChecking) {
     return (
       <div className="min-h-[100dvh] bg-slate-950 flex items-center justify-center text-sm text-slate-400">
-        Loading ChitChat Studio...
+        Loading Chitchat...
       </div>
     );
   }
@@ -155,7 +155,7 @@ export function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-sm font-bold text-white">ChitChat</span>
+            <span className="text-sm font-bold text-white">Chitchat</span>
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
@@ -172,7 +172,7 @@ export function App() {
               </div>
               <h1 className="text-xl font-bold text-white">Namaste, {user.display_name}</h1>
               <p className="text-sm text-slate-400">
-                Start a real, human-like chat with an Indian persona matched to your profile, bind custom context, or create visuals with Draw Things.
+                Start a real, human-like chat with a persona matched to your profile, bind custom context, or share photos.
               </p>
               <button
                 type="button"

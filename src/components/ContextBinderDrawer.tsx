@@ -72,7 +72,7 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white">Chat Context Binder</h3>
             <p className="text-[11px] text-slate-400">
-              Injected into every LM Studio turn for this thread
+              Remembered across every reply in this chat
             </p>
           </div>
         </div>

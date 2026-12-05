@@ -66,8 +66,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             <Sparkles className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="text-sm font-bold text-white leading-tight">ChitChat</div>
-            <div className="text-[11px] text-slate-400">LM Studio + Draw Things</div>
+            <div className="text-sm font-bold text-white leading-tight">Chitchat</div>
+            <div className="text-[11px] text-slate-400">I am all ears</div>
           </div>
         </div>
         <div className="flex items-center gap-1.5">

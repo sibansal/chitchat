@@ -50,20 +50,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
     }
   }
 
-  function fillDemo(role: 'admin' | 'user') {
-    setTab('login');
-    setError(null);
-    if (role === 'admin') {
-      setIdentifier('admin');
-      setPassword('admin1234');
-    } else {
-      setIdentifier('alex');
-      setPassword('user1234');
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-[100dvh] bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-indigo-600/20 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-40 -right-40 w-96 h-96 rounded-full bg-fuchsia-600/20 blur-3xl pointer-events-none" />
 
@@ -73,10 +61,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
             <Sparkles className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">ChitChat Studio</h1>
-            <p className="text-xs text-slate-400">
-              Human-like AI chat powered by LM Studio & Draw Things
-            </p>
+            <h1 className="text-xl font-bold tracking-tight text-white">Chitchat</h1>
+            <p className="text-xs text-slate-400">I am all ears</p>
           </div>
         </div>
 
@@ -128,8 +114,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="alex or admin"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  placeholder="username or email"
+                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>
@@ -144,7 +130,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="jordan"
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -157,7 +143,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Jordan"
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -172,7 +158,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="jordan@example.com"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -215,7 +201,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               />
             </div>
           </div>
@@ -228,26 +214,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
             {loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
-
-        <div className="mt-6 pt-4 border-t border-slate-800">
-          <div className="text-[11px] text-slate-400 mb-2">Quick Demo Accounts:</div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemo('user')}
-              className="flex-1 py-1.5 px-3 rounded-lg bg-slate-800/80 hover:bg-slate-800 text-xs text-slate-200 border border-slate-700 transition"
-            >
-              Demo User (alex)
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('admin')}
-              className="flex-1 py-1.5 px-3 rounded-lg bg-slate-800/80 hover:bg-slate-800 text-xs text-amber-300 border border-slate-700 transition"
-            >
-              Demo Admin (admin)
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

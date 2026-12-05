@@ -374,7 +374,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
           <div className="min-w-0">
             <h1 className="text-base sm:text-lg font-bold text-white truncate">Admin Panel</h1>
             <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-              Manage multiple AI APIs, Draw Things sizes, custom params, tokens, and guardrails
+              Manage chat and image API configs, sizes, custom params, tokens, and guardrails
             </p>
           </div>
         </div>

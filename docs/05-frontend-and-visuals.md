@@ -7,7 +7,8 @@ This document defines the mobile-first user interface screens, photo lightbox, a
 All screens use `100dvh` height, touch-friendly controls, and safe-area bottom padding on mobile phones.
 
 1. **Auth View (`AuthView.tsx`)**:
-   - Supports Sign In and Sign Up tabs.
+   - Shows the `Chitchat - I am all ears` branding.
+   - Supports Sign In and Sign Up tabs without demo login buttons.
    - Sign Up asks for display name, username, email, password, and **gender**.
 2. **Persona Picker (`PersonaPicker.tsx`)**:
    - Opens as a full-screen sheet on mobile and a modal on desktop.
