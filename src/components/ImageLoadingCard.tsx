@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image as ImageIcon } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { chatsApi } from '../api/client';
 
 export const ImageLoadingCard: React.FC = () => {
@@ -32,7 +32,7 @@ export const ImageLoadingCard: React.FC = () => {
           }
         }
       } catch {
-        // Keep simple GIF fallback when live preview is unavailable.
+        // Keep compact animated ring when live preview is unavailable.
       }
     }, 750);
 
@@ -44,36 +44,107 @@ export const ImageLoadingCard: React.FC = () => {
   }, [liveSupported]);
 
   const blurPx = previewUrl ? Math.max(2, Math.round(14 - (progress / 100) * 12)) : 0;
+  const radius = 15;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (progress / 100) * circumference;
 
-  return (
-    <div className="w-64 sm:w-72 rounded-xl rounded-tl-none bg-[#202c33] p-1.5 shadow relative wa-tail-in">
-      <div className="relative rounded-lg overflow-hidden bg-[#111b21] aspect-[4/3] flex items-center justify-center">
-        {previewUrl ? (
+  if (previewUrl) {
+    return (
+      <div className="w-52 sm:w-56 rounded-lg rounded-tl-none bg-[#202c33] p-1 shadow-sm relative wa-tail-in">
+        <div className="relative rounded-md overflow-hidden bg-[#111b21] aspect-[4/3]">
           <img
             src={previewUrl}
             alt="Sending photo"
             className="w-full h-full object-cover transition-all duration-300"
             style={{ filter: `blur(${blurPx}px)`, transform: 'scale(1.04)' }}
           />
-        ) : (
-          <img
-            src="/loading-image.gif"
-            alt="Sending photo"
-            className="w-32 h-20 object-contain"
-          />
-        )}
-
-        <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-[#0b141a]/95 via-[#0b141a]/75 to-transparent">
-          <div className="flex items-center justify-between text-[11px] text-[#e9edef] mb-1.5">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <ImageIcon className="w-3.5 h-3.5 text-[#00a884]" />
-              Sending photo...
-            </span>
-            <span className="font-mono text-[#aebac1]">{progress}%</span>
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0b141a]/30">
+            <div className="relative w-11 h-11 rounded-full bg-[#0b141a]/80 flex items-center justify-center shadow">
+              <svg className="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={radius}
+                  fill="none"
+                  stroke="#2a3942"
+                  strokeWidth="2.5"
+                />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={radius}
+                  fill="none"
+                  stroke="#00a884"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={dashOffset}
+                  className="transition-all duration-300"
+                />
+              </svg>
+              <span className="absolute text-[10px] font-mono font-semibold text-[#e9edef]">
+                {progress}%
+              </span>
+            </div>
           </div>
-          <div className="h-1.5 w-full bg-[#2a3942] rounded-full overflow-hidden">
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-56 sm:w-64 rounded-lg rounded-tl-none bg-[#202c33] px-3 py-2.5 shadow-sm relative wa-tail-in border border-[#2a3942]/60">
+      <div className="flex items-center gap-3">
+        {/* Compact WhatsApp-style circular loader ring */}
+        <div className="relative w-9 h-9 shrink-0 flex items-center justify-center">
+          <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
+            <circle
+              cx="18"
+              cy="18"
+              r={radius}
+              fill="none"
+              stroke="#2a3942"
+              strokeWidth="2.5"
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r={radius}
+              fill="none"
+              stroke="#00a884"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+              className="transition-all duration-300"
+            />
+          </svg>
+          <svg
+            className="absolute inset-0 w-9 h-9 animate-spin text-[#00a884]/45"
+            viewBox="0 0 36 36"
+          >
+            <circle
+              cx="18"
+              cy="18"
+              r={radius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray="16 80"
+            />
+          </svg>
+          <Camera className="w-3.5 h-3.5 text-[#00a884] relative z-10" />
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#e9edef] mb-1.5">
+            <span className="font-medium truncate">Sending photo...</span>
+            <span className="font-mono text-[10px] text-[#8696a0] shrink-0">{progress}%</span>
+          </div>
+          <div className="h-1 w-full bg-[#111b21] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#00a884] transition-all duration-300"
+              className="h-full bg-[#00a884] rounded-full transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>

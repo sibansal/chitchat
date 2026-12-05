@@ -43,10 +43,9 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
 8. **Delete Confirmation (`ConfirmDialog.tsx`)**:
    - Uses WhatsApp Dark Mode dialog surfaces (`#202c33`, `#2a3942`, `#e9edef`) and prompts the user with **Yes** or **No** before deleting any API config, custom persona prompt, pinned fact, single message, conversation, or API token.
 
-## 2. Simple Image Loading Card (`ImageLoadingCard.tsx`)
+## 2. Compact Image Loading Card (`ImageLoadingCard.tsx`)
 
-While waiting for a photo, the chat stream shows `ImageLoadingCard`:
+While waiting for a photo, the chat stream shows a compact WhatsApp-style incoming bubble (`ImageLoadingCard`):
 1. Polls `GET /api/chats/image-progress` every `750ms`.
-2. If the backend returns a `previewDataUrl` from Draw Things, shows the real-time preview with CSS blur that decreases as progress rises.
-3. If live preview is not supported or not ready, shows `/loading-image.gif`.
-4. Overlays a simple progress bar and percentage (`0%` to `98%`) with natural `Sending photo...` text and no exposed prompt.
+2. If the backend returns a `previewDataUrl`, shows a compact blurred live preview with a centered emerald circular progress ring (`%`).
+3. If live preview is not supported or not ready, shows a minimal compact WhatsApp bubble (`#202c33`, `#00a884`) with an animated circular progress ring, `Sending photo...`, percentage, and thin progress track, with no exposed prompt.

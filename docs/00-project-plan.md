@@ -7,7 +7,7 @@ This document records the project plan, scope, and implementation status.
 1. **Human-Like AI Chat**: The AI writes natural messages like a real person with WhatsApp chat bubbles and conversational pacing.
 2. **Multi-Provider Chat APIs**: The backend connects to `lmstudio` or `generic_chat` endpoints (`/v1/chat/completions`, `/v1/models`, `/api/v1/models`, custom JSON endpoints).
 3. **Multi-Provider Image APIs**: The backend connects to `drawthings` or `generic_image` endpoints (`/sdapi/v1/txt2img`, `/v1/images/generations`).
-4. **Simple Image Loader**: The UI shows `ImageLoadingCard` (`public/loading-image.gif` or blurred live preview) while an image generates.
+4. **Compact Image Loader**: The UI shows `ImageLoadingCard` as a compact WhatsApp circular progress ring bubble (or compact blurred live preview) while an image generates.
 5. **Multi-User System**: Users sign up, sign in, and keep separate chat threads and token quotas.
 6. **User Gender Onboarding**: The app asks the user for their gender and filters AI personas based on that selection.
 7. **Random AI Personas**: The app offers distinct AI characters and a random picker button.

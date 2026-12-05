@@ -80,7 +80,7 @@ chitchat/
 │       ├── ChatWindow.tsx          # WhatsApp chat bubbles, doodle wallpaper, message delete, and photos
 │       ├── ConfirmDialog.tsx       # Yes/No modal before deleting configs, messages, or prompts
 │       ├── ImageLightbox.tsx       # Click-to-open photo zoom and pan modal
-│       ├── ImageLoadingCard.tsx    # Simple GIF or live blurred preview loader with bar
+│       ├── ImageLoadingCard.tsx    # Compact WhatsApp circular ring loader or live blurred preview
 │       ├── PersonaProfileDrawer.tsx# WhatsApp Contact Info drawer opened from AI DP
 │       ├── ContextBinderDrawer.tsx # Scenario, pinned facts, and notes panel
 │       ├── UserSettingsModal.tsx   # User account, locked gender notice, and token/image quotas
@@ -102,7 +102,7 @@ chitchat/
 ## 4. Image Request Lifecycle
 
 1. The user enters an image prompt, taps the camera icon, or sends `/imagine <prompt>`.
-2. The browser shows `ImageLoadingCard` (`public/loading-image.gif` or blurred live preview) with a progress bar.
+2. The browser shows `ImageLoadingCard` as a compact WhatsApp-style circular progress ring bubble (or compact blurred live preview).
 3. The backend checks hard safety guardrails and mode rules on the image prompt.
 4. The backend attaches bound chat context (`scenario`, pinned facts, notes) and recent chat turns to the image request, then calls the active Image AI endpoint (`drawthings` or `generic_image`).
 5. The image service returns a Base64 PNG string or converts a remote image response.
