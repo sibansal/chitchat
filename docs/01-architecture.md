@@ -52,6 +52,7 @@ chitchat/
 │   │   └── auth.ts         # JWT cookie/header auth and admin role check
 │   ├── services/
 │   │   ├── guardrails.ts   # Safety checks and playful gender deflection
+│   │   ├── intent.ts       # Auto photo-vs-text intent classifier and [[PHOTO:]] extractor
 │   │   ├── memory.ts       # Auto fact extraction and older-turn recap
 │   │   ├── lmstudio.ts     # LM Studio chat stream and model client
 │   │   ├── drawthings.ts   # Image API client (HTTP + gRPC router) and status client
@@ -99,8 +100,9 @@ chitchat/
 4. If the message violates hard safety rules, the server blocks it and returns a refusal.
 5. If the chat is `censored` and the message asks for uncensored content, the server returns a playful reply tailored to user gender.
 6. If the message passes, the memory service extracts user facts and the prompt builder prepares context and older-turn recap.
-7. The active Chat AI service (`lmstudio` or `generic_chat`) streams or sends replies to the browser.
+7. If `detectPhotoIntent` detects a natural photo request or the Chat API starts with `[[PHOTO: ...]]`, the server switches to contextual image generation (`generating_image`) automatically; otherwise the active Chat AI service streams text replies to the browser.
 8. When the stream stops, the token service records prompt and completion tokens in PostgreSQL.
+9. If the chat window stays open and idle for `30` seconds, the browser calls `POST /api/chats/:id/idle-ping` so the AI sends one natural follow-up check-in message.
 
 ## 4. Image Request Lifecycle
 

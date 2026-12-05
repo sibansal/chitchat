@@ -553,4 +553,74 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
 
     await db.close();
   });
+
+  it('auto-detects photo intent in normal messages and supports 30s idle self-replies', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const alexLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'alex', password: 'user1234' });
+    const alexToken = alexLogin.body.token as string;
+
+    const chatsRes = await request(app)
+      .get('/api/chats')
+      .set('Authorization', `Bearer ${alexToken}`);
+    const chatId = chatsRes.body.chats[0].id as string;
+
+    // 1. Natural photo request sent to /messages auto-triggers image generation without /imagine
+    globalThis.fetch = vi.fn(async (url) => {
+      const target = String(url);
+      if (target.includes('/sdapi/v1/txt2img')) {
+        return new Response(JSON.stringify({ images: ['c2VsZmllX2Jhc2U2NA=='] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Fresh coffee and chaos over here.' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const autoImgMsg = await request(app)
+      .post(`/api/chats/${chatId}/messages`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ content: 'Can you send me a selfie right now?' });
+    expect(autoImgMsg.status).toBe(200);
+    expect(autoImgMsg.text).toContain('generating_image');
+    expect(autoImgMsg.text).toContain('data:image/png;base64,c2VsZmllX2Jhc2U2NA==');
+    expect(autoImgMsg.text).toContain('Fresh coffee and chaos over here.');
+
+    // 2. Idle ping skips when a message was just sent (<25s)
+    const immediateIdle = await request(app)
+      .post(`/api/chats/${chatId}/idle-ping`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(immediateIdle.status).toBe(200);
+    expect(immediateIdle.body.skipped).toBe(true);
+
+    // 3. Backdate latest message >30s so idle self-reply triggers naturally
+    const pastIso = new Date(Date.now() - 35_000).toISOString();
+    await db.execute('UPDATE messages SET created_at = $1 WHERE chat_id = $2', [pastIso, chatId]);
+
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Still there? You went quiet on me.' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    const triggeredIdle = await request(app)
+      .post(`/api/chats/${chatId}/idle-ping`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(triggeredIdle.status).toBe(200);
+    expect(triggeredIdle.body.skipped).toBe(false);
+    expect(triggeredIdle.body.assistantMessage.content).toBe(
+      'Still there? You went quiet on me.'
+    );
+
+    await db.close();
+  });
 });

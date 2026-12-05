@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateGuardrail } from '../server/services/guardrails.js';
+import { detectPhotoIntent, extractLlmPhotoTag } from '../server/services/intent.js';
 import { buildOlderTurnsRecap, extractFactsFromUserMessage } from '../server/services/memory.js';
 import { buildSystemPrompt, normalizeMessagesForLlm } from '../server/services/promptBuilder.js';
 import type { PersonaRecord } from '../server/types.js';
@@ -158,5 +159,29 @@ describe('Conversation Memory Extraction', () => {
     ]);
     expect(recap).toContain('Them: Had a long day at work in Mumbai.');
     expect(recap).toContain('You: Oof, traffic on the sea link again?');
+  });
+});
+
+describe('Smart Photo vs Text Intent Detection', () => {
+  it('detects natural photo requests while rejecting regular chat and negations', () => {
+    expect(detectPhotoIntent('Can you send me a selfie right now?').isPhotoRequest).toBe(true);
+    expect(detectPhotoIntent('show me what you are wearing').isPhotoRequest).toBe(true);
+    expect(detectPhotoIntent('/imagine rainy street in Pune')).toEqual({
+      isPhotoRequest: true,
+      extractedPrompt: 'rainy street in Pune',
+    });
+    expect(detectPhotoIntent('How was your day today?').isPhotoRequest).toBe(false);
+    expect(detectPhotoIntent("Please don't send a photo right now").isPhotoRequest).toBe(false);
+  });
+
+  it('extracts inline [[PHOTO: ...]] directives from LLM replies cleanly', () => {
+    const parsed = extractLlmPhotoTag(
+      '[[PHOTO: warm cafe table at dusk]] Caught the sunset right outside!'
+    );
+    expect(parsed).toEqual({
+      hasPhoto: true,
+      imagePrompt: 'warm cafe table at dusk',
+      cleanedText: 'Caught the sunset right outside!',
+    });
   });
 });

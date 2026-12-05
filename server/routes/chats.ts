@@ -11,11 +11,12 @@ import {
 import { createAuthMiddleware, type AuthenticatedRequest } from '../middleware/auth.js';
 import { fetchImageGenerationProgress, generateConfiguredImage } from '../services/drawthings.js';
 import { evaluateGuardrail } from '../services/guardrails.js';
+import { detectPhotoIntent, extractLlmPhotoTag } from '../services/intent.js';
 import { streamChatCompletion } from '../services/lmstudio.js';
 import { buildOlderTurnsRecap, rememberFactsFromMessage } from '../services/memory.js';
 import { buildSystemPrompt, normalizeMessagesForLlm, parsePinnedFacts } from '../services/promptBuilder.js';
 import { hasChatQuota, hasImageQuota, recordChatUsage, recordImageUsage } from '../services/tokens.js';
-import type { MessageRecord } from '../types.js';
+import type { ChatRecord, MessageRecord, PersonaRecord, PublicUser } from '../types.js';
 
 const createChatSchema = z.object({
   persona_id: z.string().min(1),
@@ -61,6 +62,96 @@ const createImageSchema = z.object({
 
 function writeSseEvent(res: { write: (chunk: string) => boolean }, event: string, data: unknown): void {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+async function generateContextualPhotoAndCaption(params: {
+  db: DbClient;
+  chat: ChatRecord;
+  persona: PersonaRecord;
+  user: PublicUser;
+  prompt: string;
+  userMsgId: string;
+  captionOverride?: string;
+}): Promise<{
+  imageDataUrl: string;
+  caption: string;
+  model: string;
+}> {
+  const { db, chat, persona, user, prompt, userMsgId, captionOverride } = params;
+  const apiConfig = await resolveApiConfig(db, 'image');
+  const contextRow = await getChatContext(db, chat.id);
+  const priorMessages = await db.query<{
+    role: 'user' | 'assistant' | 'system';
+    content: string;
+    guardrail_triggered: string;
+  }>(
+    'SELECT role, content, guardrail_triggered FROM messages WHERE chat_id = $1 AND id <> $2 ORDER BY created_at DESC LIMIT 24',
+    [chat.id, userMsgId]
+  );
+  priorMessages.reverse();
+  const cleanRecent = priorMessages.filter((m) => m.guardrail_triggered === 'none');
+
+  const imgResult = await generateConfiguredImage({
+    apiConfig,
+    prompt,
+    mode: chat.mode,
+    persona,
+    chatContext: contextRow,
+    recentMessages: cleanRecent,
+    userId: user.id,
+  });
+
+  let caption = captionOverride?.trim() ?? '';
+  if (!caption) {
+    try {
+      const chatApiConfig = await resolveApiConfig(db, 'chat');
+      const olderRecap = buildOlderTurnsRecap(
+        cleanRecent.slice(0, Math.max(0, cleanRecent.length - 12))
+      );
+      const systemPrompt = buildSystemPrompt({
+        persona,
+        mode: chat.mode,
+        userDisplayName: user.display_name,
+        userGender: user.gender,
+        context: contextRow,
+        olderRecap,
+      });
+      const captionPrompt =
+        `[System instruction: You just took and sent a photo to ${user.display_name} matching their request: "${prompt}". ` +
+        `Write one short, natural in-character chat message reacting to sending this photo in the current conversation. ` +
+        `Never say "Here you go" or mention being an AI.]`;
+      const captionMessages = normalizeMessagesForLlm(systemPrompt, [
+        ...cleanRecent.slice(-12),
+        { role: 'user', content: captionPrompt },
+      ]);
+      const captionResult = await streamChatCompletion({
+        apiConfig: chatApiConfig,
+        messages: captionMessages,
+        onToken: () => {},
+      });
+      const cleaned = captionResult.fullText.trim().replace(/^["']|["']$/g, '').trim();
+      if (cleaned && !/^here you go[.!]*$/i.test(cleaned)) {
+        caption = cleaned;
+      }
+      if (captionResult.promptTokens > 0 || captionResult.completionTokens > 0) {
+        await recordChatUsage(db, {
+          userId: user.id,
+          chatId: chat.id,
+          model: captionResult.model,
+          promptTokens: captionResult.promptTokens,
+          completionTokens: captionResult.completionTokens,
+        });
+      }
+    } catch {
+      // Keep image delivery working cleanly even if the text Chat API is offline.
+    }
+  }
+
+  return {
+    imageDataUrl: imgResult.imageDataUrl,
+    caption,
+    model: imgResult.model,
+  };
 }
 
 export function createChatsRouter(db: DbClient): Router {
@@ -409,6 +500,67 @@ export function createChatsRouter(db: DbClient): Router {
 
     await rememberFactsFromMessage(db, chat.id, parsed.data.content);
 
+    const assistantMsgId = randomUUID();
+    writeSseEvent(res, 'start', { userMessageId: userMsgId, assistantMessageId: assistantMsgId });
+
+    // 1. Direct natural-language photo request detection (auto photo vs text routing)
+    const photoIntent = detectPhotoIntent(parsed.data.content);
+    if (photoIntent.isPhotoRequest && hasImageQuota(user)) {
+      const imgApiConfig = await resolveApiConfig(db, 'image');
+      writeSseEvent(res, 'generating_image', { prompt: photoIntent.extractedPrompt });
+      try {
+        const photoRes = await generateContextualPhotoAndCaption({
+          db,
+          chat,
+          persona,
+          user,
+          prompt: photoIntent.extractedPrompt,
+          userMsgId,
+        });
+        const replyTime = new Date().toISOString();
+        await db.execute(
+          `INSERT INTO messages (
+            id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, created_at
+          ) VALUES ($1, $2, 'assistant', $3, $4, NULL, 'none', $5)`,
+          [assistantMsgId, chat.id, photoRes.caption, photoRes.imageDataUrl, replyTime]
+        );
+        await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [replyTime, chat.id]);
+        await recordImageUsage(db, {
+          userId: user.id,
+          chatId: chat.id,
+          model: photoRes.model,
+        });
+
+        writeSseEvent(res, 'done', {
+          guardrailTriggered: 'none',
+          assistantMessage: {
+            id: assistantMsgId,
+            chat_id: chat.id,
+            role: 'assistant',
+            content: photoRes.caption,
+            image_data_url: photoRes.imageDataUrl,
+            image_prompt: null,
+            guardrail_triggered: 'none',
+            prompt_tokens: 0,
+            completion_tokens: 0,
+            created_at: replyTime,
+          },
+          tokensUsed: user.tokens_used,
+          tokenQuota: user.token_quota,
+          creditsUsed: user.image_credits_used + 1,
+          creditsQuota: user.image_credits_quota,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Image generation failed.';
+        writeSseEvent(res, 'error', {
+          error: `${message} Check "${imgApiConfig.name}" (${imgApiConfig.base_url}) in Admin Panel.`,
+        });
+      } finally {
+        res.end();
+      }
+      return;
+    }
+
     const apiConfig = await resolveApiConfig(db, 'chat');
     const contextRow = await getChatContext(db, chat.id);
 
@@ -434,19 +586,101 @@ export function createChatsRouter(db: DbClient): Router {
 
     const llmMessages = normalizeMessagesForLlm(systemPrompt, recentTurns);
 
-    const assistantMsgId = randomUUID();
-    writeSseEvent(res, 'start', { userMessageId: userMsgId, assistantMessageId: assistantMsgId });
-
     const abortController = new AbortController();
     req.on('close', () => abortController.abort());
 
     try {
+      let leadingBuffer = '';
+      let streamDecided = false;
+
       const result = await streamChatCompletion({
         apiConfig,
         messages: llmMessages,
-        onToken: (delta) => writeSseEvent(res, 'delta', { content: delta }),
+        onToken: (delta) => {
+          if (streamDecided) {
+            writeSseEvent(res, 'delta', { content: delta });
+            return;
+          }
+          leadingBuffer += delta;
+          const trimmed = leadingBuffer.trimStart();
+          if (trimmed.length === 0) return;
+          if (!trimmed.toUpperCase().startsWith('[[PHOTO:'.slice(0, Math.min(trimmed.length, 8)))) {
+            streamDecided = true;
+            writeSseEvent(res, 'delta', { content: leadingBuffer });
+            leadingBuffer = '';
+          }
+        },
         signal: abortController.signal,
       });
+
+      const llmPhoto = extractLlmPhotoTag(result.fullText);
+      if (llmPhoto.hasPhoto && hasImageQuota(user)) {
+        writeSseEvent(res, 'generating_image', { prompt: llmPhoto.imagePrompt });
+        const photoRes = await generateContextualPhotoAndCaption({
+          db,
+          chat,
+          persona,
+          user,
+          prompt: llmPhoto.imagePrompt,
+          userMsgId,
+          captionOverride: llmPhoto.cleanedText || undefined,
+        });
+        const replyTime = new Date().toISOString();
+        await db.execute(
+          `INSERT INTO messages (
+            id, chat_id, role, content, image_data_url, guardrail_triggered, prompt_tokens, completion_tokens, created_at
+          ) VALUES ($1, $2, 'assistant', $3, $4, 'none', $5, $6, $7)`,
+          [
+            assistantMsgId,
+            chat.id,
+            photoRes.caption,
+            photoRes.imageDataUrl,
+            result.promptTokens,
+            result.completionTokens,
+            replyTime,
+          ]
+        );
+        await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [replyTime, chat.id]);
+        await recordChatUsage(db, {
+          userId: user.id,
+          chatId: chat.id,
+          model: result.model,
+          promptTokens: result.promptTokens,
+          completionTokens: result.completionTokens,
+        });
+        await recordImageUsage(db, {
+          userId: user.id,
+          chatId: chat.id,
+          model: photoRes.model,
+        });
+
+        writeSseEvent(res, 'done', {
+          guardrailTriggered: 'none',
+          assistantMessage: {
+            id: assistantMsgId,
+            chat_id: chat.id,
+            role: 'assistant',
+            content: photoRes.caption,
+            image_data_url: photoRes.imageDataUrl,
+            image_prompt: null,
+            guardrail_triggered: 'none',
+            prompt_tokens: result.promptTokens,
+            completion_tokens: result.completionTokens,
+            created_at: replyTime,
+          },
+          tokensUsed: user.tokens_used + result.promptTokens + result.completionTokens,
+          tokenQuota: user.token_quota,
+          creditsUsed: user.image_credits_used + 1,
+          creditsQuota: user.image_credits_quota,
+        });
+        res.end();
+        return;
+      }
+
+      const finalContent = llmPhoto.cleanedText || result.fullText || '...';
+      if (!streamDecided && leadingBuffer) {
+        writeSseEvent(res, 'delta', { content: finalContent });
+      }
 
       const assistantCreatedAt = new Date().toISOString();
       await db.execute(
@@ -456,7 +690,7 @@ export function createChatsRouter(db: DbClient): Router {
         [
           assistantMsgId,
           chat.id,
-          result.fullText || '...',
+          finalContent,
           result.promptTokens,
           result.completionTokens,
           assistantCreatedAt,
@@ -484,7 +718,7 @@ export function createChatsRouter(db: DbClient): Router {
           id: assistantMsgId,
           chat_id: chat.id,
           role: 'assistant',
-          content: result.fullText || '...',
+          content: finalContent,
           image_data_url: null,
           image_prompt: null,
           guardrail_triggered: 'none',
@@ -584,72 +818,16 @@ export function createChatsRouter(db: DbClient): Router {
     await rememberFactsFromMessage(db, chat.id, userText);
 
     const apiConfig = await resolveApiConfig(db, 'image');
-    const contextRow = await getChatContext(db, chat.id);
-    const priorMessages = await db.query<{
-      role: 'user' | 'assistant' | 'system';
-      content: string;
-      guardrail_triggered: string;
-    }>(
-      'SELECT role, content, guardrail_triggered FROM messages WHERE chat_id = $1 AND id <> $2 ORDER BY created_at DESC LIMIT 24',
-      [chat.id, userMsgId]
-    );
-    priorMessages.reverse();
-
-    const cleanRecent = priorMessages.filter((m) => m.guardrail_triggered === 'none');
 
     try {
-      const imgResult = await generateConfiguredImage({
-        apiConfig,
-        prompt: parsed.data.prompt,
-        mode: chat.mode,
+      const photoRes = await generateContextualPhotoAndCaption({
+        db,
+        chat,
         persona,
-        chatContext: contextRow,
-        recentMessages: cleanRecent,
-        userId: user.id,
+        user,
+        prompt: parsed.data.prompt,
+        userMsgId,
       });
-
-      // Ask active Chat API to write a natural contextual reply accompanying the photo (never "Here you go!").
-      let caption = '';
-      try {
-        const chatApiConfig = await resolveApiConfig(db, 'chat');
-        const olderRecap = buildOlderTurnsRecap(cleanRecent.slice(0, Math.max(0, cleanRecent.length - 12)));
-        const systemPrompt = buildSystemPrompt({
-          persona,
-          mode: chat.mode,
-          userDisplayName: user.display_name,
-          userGender: user.gender,
-          context: contextRow,
-          olderRecap,
-        });
-        const captionPrompt =
-          `[System instruction: You just took and sent a photo to ${user.display_name} matching their request: "${userText}". ` +
-          `Write one short, natural in-character chat message reacting to sending this photo in the current conversation. ` +
-          `Never say "Here you go" or mention being an AI.]`;
-        const captionMessages = normalizeMessagesForLlm(systemPrompt, [
-          ...cleanRecent.slice(-12),
-          { role: 'user', content: captionPrompt },
-        ]);
-        const captionResult = await streamChatCompletion({
-          apiConfig: chatApiConfig,
-          messages: captionMessages,
-          onToken: () => {},
-        });
-        const cleaned = captionResult.fullText.trim().replace(/^["']|["']$/g, '').trim();
-        if (cleaned && !/^here you go[.!]*$/i.test(cleaned)) {
-          caption = cleaned;
-        }
-        if (captionResult.promptTokens > 0 || captionResult.completionTokens > 0) {
-          await recordChatUsage(db, {
-            userId: user.id,
-            chatId: chat.id,
-            model: captionResult.model,
-            promptTokens: captionResult.promptTokens,
-            completionTokens: captionResult.completionTokens,
-          });
-        }
-      } catch {
-        // Keep image delivery working cleanly even if the text Chat API is offline.
-      }
 
       const assistantMsgId = randomUUID();
       const replyTime = new Date().toISOString();
@@ -658,7 +836,7 @@ export function createChatsRouter(db: DbClient): Router {
         `INSERT INTO messages (
           id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, created_at
         ) VALUES ($1, $2, 'assistant', $3, $4, NULL, 'none', $5)`,
-        [assistantMsgId, chat.id, caption, imgResult.imageDataUrl, replyTime]
+        [assistantMsgId, chat.id, photoRes.caption, photoRes.imageDataUrl, replyTime]
       );
 
       await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [replyTime, chat.id]);
@@ -666,7 +844,7 @@ export function createChatsRouter(db: DbClient): Router {
       await recordImageUsage(db, {
         userId: user.id,
         chatId: chat.id,
-        model: imgResult.model,
+        model: photoRes.model,
       });
 
       res.json({
@@ -685,8 +863,8 @@ export function createChatsRouter(db: DbClient): Router {
           id: assistantMsgId,
           chat_id: chat.id,
           role: 'assistant',
-          content: caption,
-          image_data_url: imgResult.imageDataUrl,
+          content: photoRes.caption,
+          image_data_url: photoRes.imageDataUrl,
           image_prompt: null,
           guardrail_triggered: 'none',
           created_at: replyTime,
@@ -699,6 +877,108 @@ export function createChatsRouter(db: DbClient): Router {
       res.status(502).json({
         error: `${message} Check "${apiConfig.name}" (${apiConfig.base_url}) in Admin Panel.`,
       });
+    }
+  });
+
+  // Auto self-reply when an open chat has been idle for >30 seconds.
+  router.post('/:id/idle-ping', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const user = req.user!;
+    if (!hasChatQuota(user)) {
+      res.json({ skipped: true, reason: 'quota' });
+      return;
+    }
+
+    const chat = await getUserChatById(db, String(req.params.id), user.id);
+    if (!chat) {
+      res.status(404).json({ error: 'Chat thread not found.' });
+      return;
+    }
+
+    const persona = (await getPersonaById(db, chat.persona_id))!;
+    const contextRow = await getChatContext(db, chat.id);
+    const allRecent = await db.query<{
+      role: 'user' | 'assistant' | 'system';
+      content: string;
+      created_at: string;
+    }>(
+      'SELECT role, content, created_at FROM messages WHERE chat_id = $1 ORDER BY created_at DESC LIMIT 24',
+      [chat.id]
+    );
+    allRecent.reverse();
+
+    const lastMsg = allRecent[allRecent.length - 1];
+    if (lastMsg?.created_at && Date.now() - Date.parse(lastMsg.created_at) < 25_000) {
+      res.json({ skipped: true, reason: 'recent_activity' });
+      return;
+    }
+
+    try {
+      const apiConfig = await resolveApiConfig(db, 'chat');
+      const systemPrompt = buildSystemPrompt({
+        persona,
+        mode: chat.mode,
+        userDisplayName: user.display_name,
+        userGender: user.gender,
+        context: contextRow,
+      });
+      const idlePrompt =
+        `[System instruction: ${user.display_name} has had this chat open quietly for over 30 seconds without sending a message. ` +
+        `Send one short, natural, warm in-character follow-up text (1 to 2 sentences) checking in or sharing a casual thought related to the conversation or setting. ` +
+        `Never mention timers, inactivity, or being an AI.]`;
+
+      const llmMessages = normalizeMessagesForLlm(systemPrompt, [
+        ...allRecent.map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user', content: idlePrompt },
+      ]);
+
+      const result = await streamChatCompletion({
+        apiConfig,
+        messages: llmMessages,
+        onToken: () => {},
+      });
+
+      const content = extractLlmPhotoTag(result.fullText).cleanedText || result.fullText.trim();
+      if (!content) {
+        res.json({ skipped: true, reason: 'empty' });
+        return;
+      }
+
+      const assistantMsgId = randomUUID();
+      const createdAt = new Date().toISOString();
+      await db.execute(
+        `INSERT INTO messages (
+          id, chat_id, role, content, guardrail_triggered, prompt_tokens, completion_tokens, created_at
+        ) VALUES ($1, $2, 'assistant', $3, 'none', $4, $5, $6)`,
+        [assistantMsgId, chat.id, content, result.promptTokens, result.completionTokens, createdAt]
+      );
+      await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [createdAt, chat.id]);
+
+      await recordChatUsage(db, {
+        userId: user.id,
+        chatId: chat.id,
+        model: result.model,
+        promptTokens: result.promptTokens,
+        completionTokens: result.completionTokens,
+      });
+
+      res.json({
+        skipped: false,
+        assistantMessage: {
+          id: assistantMsgId,
+          chat_id: chat.id,
+          role: 'assistant',
+          content,
+          image_data_url: null,
+          image_prompt: null,
+          guardrail_triggered: 'none',
+          prompt_tokens: result.promptTokens,
+          completion_tokens: result.completionTokens,
+          created_at: createdAt,
+        },
+        tokensUsed: user.tokens_used + result.promptTokens + result.completionTokens,
+      });
+    } catch {
+      res.json({ skipped: true, reason: 'offline' });
     }
   });
 

@@ -74,11 +74,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [, setDpTick] = useState(0);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const idleSentForTurnRef = useRef(false);
 
   useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
 
   useEffect(() => {
     let active = true;
+    idleSentForTurnRef.current = false;
     setLoading(true);
     setError(null);
     chatsApi
@@ -104,6 +106,53 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingText, isSendingPhoto]);
+
+  // Auto self-reply if this chat stays open for >30 seconds idle.
+  useEffect(() => {
+    if (
+      loading ||
+      !chat ||
+      !persona ||
+      streamingText !== null ||
+      isSendingPhoto ||
+      input.trim().length > 0 ||
+      contextOpen ||
+      profileOpen ||
+      idleSentForTurnRef.current
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      idleSentForTurnRef.current = true;
+      try {
+        const res = await chatsApi.idlePing(chat.id);
+        if (!res.skipped && res.assistantMessage) {
+          const reply = res.assistantMessage;
+          setMessages((prev) => [...prev, reply]);
+          onChatUpdated({ id: chat.id, last_message: reply.content });
+          if (res.tokensUsed !== undefined) {
+            onQuotaUpdated(res.tokensUsed);
+          }
+        }
+      } catch {
+        // Silently ignore idle check errors if Chat API is unreachable.
+      }
+    }, 30_000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    loading,
+    chat?.id,
+    persona?.id,
+    streamingText,
+    isSendingPhoto,
+    input,
+    contextOpen,
+    profileOpen,
+    messages.length,
+  ]);
 
   async function handleDeleteMessage(messageId: string) {
     if (!chat) return;
@@ -134,6 +183,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   async function handlePhotoRequest(requestText: string) {
     if (!chat || isSendingPhoto) return;
+    idleSentForTurnRef.current = false;
     setError(null);
     setIsSendingPhoto(true);
     try {
@@ -160,6 +210,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
     setInput('');
     setError(null);
+    idleSentForTurnRef.current = false;
 
     if (composerMode === 'image' || trimmed.toLowerCase().startsWith('/imagine ')) {
       const cleanRequest = trimmed.toLowerCase().startsWith('/imagine ')
@@ -188,15 +239,30 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
     let accumulated = '';
     await chatsApi.streamMessage(chat.id, trimmed, {
+      onGeneratingImage() {
+        setStreamingText(null);
+        setIsSendingPhoto(true);
+      },
       onDelta(delta) {
         accumulated += delta;
         setStreamingText(accumulated);
       },
       onDone(doneData) {
         setStreamingText(null);
+        setIsSendingPhoto(false);
         setMessages((prev) => [...prev, doneData.assistantMessage]);
-        onChatUpdated({ id: chat.id, last_message: doneData.assistantMessage.content });
-        onQuotaUpdated(doneData.tokensUsed);
+        onChatUpdated({
+          id: chat.id,
+          last_message: doneData.assistantMessage.content || '📷 Photo',
+        });
+        if (doneData.assistantMessage.image_data_url && persona) {
+          void saveFirstPersonaDpIfMissing(
+            userId,
+            persona.id,
+            doneData.assistantMessage.image_data_url
+          );
+        }
+        onQuotaUpdated(doneData.tokensUsed, doneData.creditsUsed);
         chatsApi
           .get(chat.id)
           .then((res) => {
@@ -207,6 +273,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       },
       onError(errMsg) {
         setStreamingText(null);
+        setIsSendingPhoto(false);
         setError(errMsg);
       },
     });

@@ -188,17 +188,30 @@ export const chatsApi = {
       body: JSON.stringify({ prompt }),
     });
   },
+  idlePing(chatId: string) {
+    return apiFetch<{
+      skipped: boolean;
+      reason?: string;
+      assistantMessage?: ChatMessage;
+      tokensUsed?: number;
+    }>(`/api/chats/${chatId}/idle-ping`, {
+      method: 'POST',
+    });
+  },
   async streamMessage(
     chatId: string,
     content: string,
     handlers: {
       onStart?: (data: { userMessageId: string; assistantMessageId: string }) => void;
+      onGeneratingImage?: (data: { prompt: string }) => void;
       onDelta: (delta: string) => void;
       onDone: (data: {
         guardrailTriggered: GuardrailTrigger;
         assistantMessage: ChatMessage;
         tokensUsed: number;
         tokenQuota: number;
+        creditsUsed?: number;
+        creditsQuota?: number;
       }) => void;
       onError: (errMsg: string) => void;
     }
@@ -250,6 +263,8 @@ export const chatsApi = {
 
         if (eventName === 'start') {
           handlers.onStart?.(parsed);
+        } else if (eventName === 'generating_image') {
+          handlers.onGeneratingImage?.(parsed);
         } else if (eventName === 'delta') {
           handlers.onDelta(parsed.content ?? '');
         } else if (eventName === 'done') {

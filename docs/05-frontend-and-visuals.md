@@ -23,7 +23,8 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - Places token usage, image credit quotas, account details, and the locked gender note inside `UserSettingsModal.tsx`.
    - Opens `PersonaProfileDrawer.tsx` like WhatsApp Contact Info when the user clicks the AI DP (or name header), showing large DP, About/bio, personality traits, custom DP reset, and mode details.
    - Messages render on the dark doodle wallpaper (`.wa-wallpaper`) with bubble tails, timestamps, blue read ticks (`CheckCheck`), and one-by-one message deletion (`DELETE /api/chats/:id/messages/:messageId` with `ConfirmDialog.tsx`).
-   - Bottom composer provides a camera toggle to ask for a photo naturally with no exposed AI settings or prompts.
+   - Bottom composer provides a camera toggle to ask for a photo explicitly, and normal chat messages also detect natural photo requests automatically or via `[[PHOTO: ...]]`.
+   - If the chat stays open and idle for `30` seconds with no active typing, `ChatWindow.tsx` triggers one natural idle self-reply via `POST /api/chats/:id/idle-ping`.
    - Clicking any received photo opens `ImageLightbox`.
 4. **Photo Lightbox (`ImageLightbox.tsx`)**:
    - Opens full-screen when the user clicks a photo in chat.
