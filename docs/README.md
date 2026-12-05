@@ -11,7 +11,7 @@ All documents in this folder follow the **ASD-STE100** (Simplified Technical Eng
 4. [02-database-schema.md](./02-database-schema.md) - PostgreSQL tables, columns, and seed scripts.
 5. [03-api-integrations.md](./03-api-integrations.md) - LM Studio API and Draw Things API specifications.
 6. [04-guardrails-and-personas.md](./04-guardrails-and-personas.md) - Guardrail rules, gender-based playful replies, and persona catalog.
-7. [05-frontend-and-visuals.md](./05-frontend-and-visuals.md) - Frontend screens, interactive image load visuals, and Admin Panel.
+7. [05-frontend-and-visuals.md](./05-frontend-and-visuals.md) - Frontend screens, simple image loading card, and Admin Panel.
 8. [06-runbook-and-testing.md](./06-runbook-and-testing.md) - Setup steps, run commands, and test instructions.
 
 ## ASD-STE100 Rules for Contributors

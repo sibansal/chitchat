@@ -13,27 +13,116 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { adminApi, personasApi } from '../api/client';
-import type { AiSettings, ApiTokenItem, ChatMode, Gender, LmStudioModel, Persona, User } from '../types';
+import { adminApi, personasApi, type SaveApiConfigPayload } from '../api/client';
+import type {
+  AiApiConfig,
+  ApiConfigKind,
+  ApiProviderType,
+  ApiTokenItem,
+  ChatMode,
+  Gender,
+  LmStudioModel,
+  Persona,
+  User,
+} from '../types';
 
 interface AdminPanelProps {
   onBackToChat: () => void;
   onOpenMobileMenu: () => void;
 }
 
+const IMAGE_SIZE_PRESETS = [
+  { label: '512 x 512', w: 512, h: 512 },
+  { label: '768 x 768', w: 768, h: 768 },
+  { label: '1024 x 1024', w: 1024, h: 1024 },
+  { label: '768 x 1024', w: 768, h: 1024 },
+  { label: '1024 x 576', w: 1024, h: 576 },
+];
+
+function emptyConfigForm(kind: ApiConfigKind): SaveApiConfigPayload {
+  if (kind === 'chat') {
+    return {
+      name: 'New Chat API',
+      kind: 'chat',
+      provider_type: 'lmstudio',
+      base_url: 'http://localhost:1234',
+      endpoint_path: '/v1/chat/completions',
+      api_key: '',
+      model: '',
+      temperature: 0.85,
+      max_tokens: 600,
+      width: 768,
+      height: 768,
+      steps: 20,
+      cfg_scale: 7.0,
+      negative_prompt: '',
+      include_persona: false,
+      custom_params_json: '{}',
+      custom_headers_json: '{}',
+      is_active: false,
+    };
+  }
+  return {
+    name: 'New Image API',
+    kind: 'image',
+    provider_type: 'drawthings',
+    base_url: 'http://localhost:7860',
+    endpoint_path: '/sdapi/v1/txt2img',
+    api_key: '',
+    model: '',
+    temperature: 0.85,
+    max_tokens: 600,
+    width: 768,
+    height: 768,
+    steps: 20,
+    cfg_scale: 7.0,
+    negative_prompt: 'blurry, low quality, deformed, watermark',
+    include_persona: false,
+    custom_params_json: '{}',
+    custom_headers_json: '{}',
+    is_active: false,
+  };
+}
+
+function configToForm(c: AiApiConfig): SaveApiConfigPayload {
+  return {
+    name: c.name,
+    kind: c.kind,
+    provider_type: c.provider_type,
+    base_url: c.base_url,
+    endpoint_path: c.endpoint_path,
+    api_key: c.api_key,
+    model: c.model,
+    temperature: c.temperature,
+    max_tokens: c.max_tokens,
+    width: c.width,
+    height: c.height,
+    steps: c.steps,
+    cfg_scale: c.cfg_scale,
+    negative_prompt: c.negative_prompt,
+    include_persona: c.include_persona === 1,
+    custom_params_json: c.custom_params_json,
+    custom_headers_json: c.custom_headers_json,
+    is_active: c.is_active === 1,
+  };
+}
+
 export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobileMenu }) => {
   const [tab, setTab] = useState<'apis' | 'tokens' | 'users'>('apis');
-  const [settings, setSettings] = useState<AiSettings | null>(null);
+  const [configs, setConfigs] = useState<AiApiConfig[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<SaveApiConfigPayload>(emptyConfigForm('chat'));
+  const [discoveredModels, setDiscoveredModels] = useState<LmStudioModel[]>([]);
+  const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
   const [users, setUsers] = useState<User[]>([]);
   const [tokens, setTokens] = useState<ApiTokenItem[]>([]);
   const [usageSummary, setUsageSummary] = useState({ total_tokens: 0, chat_tokens: 0, image_count: 0 });
   const [recentLogs, setRecentLogs] = useState<
     Array<{ id: string; username: string; kind: string; model: string; total_tokens: number; created_at: string }>
   >([]);
-  const [lmModels, setLmModels] = useState<LmStudioModel[]>([]);
-  const [lmTestResult, setLmTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
-  const [dtTestResult, setDtTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
-  const [saveMsg, setSaveMsg] = useState<string | null>(null);
 
   const [newTokenUserId, setNewTokenUserId] = useState('');
   const [newTokenName, setNewTokenName] = useState('');
@@ -47,13 +136,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
   const [guardResult, setGuardResult] = useState<string | null>(null);
 
   async function loadAll() {
-    const [sRes, uRes, tRes, pRes] = await Promise.all([
-      adminApi.getSettings(),
+    const [cRes, uRes, tRes, pRes] = await Promise.all([
+      adminApi.listConfigs(),
       adminApi.listUsers(),
       adminApi.getTokensDashboard(),
       personasApi.list(false),
     ]);
-    setSettings(sRes.settings);
+    setConfigs(cRes.configs);
+    if (cRes.configs.length > 0 && !editingId) {
+      const first = cRes.configs[0];
+      setEditingId(first.id);
+      setForm(configToForm(first));
+    }
     setUsers(uRes.users);
     if (uRes.users.length > 0 && !newTokenUserId) {
       setNewTokenUserId(uRes.users[0].id);
@@ -68,38 +162,101 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
     loadAll().catch(() => {});
   }, []);
 
-  async function handleSaveSettings(e: React.FormEvent) {
-    e.preventDefault();
-    if (!settings) return;
+  function startNewConfig(kind: ApiConfigKind) {
+    setEditingId(null);
+    setForm(emptyConfigForm(kind));
+    setTestResult(null);
+    setDiscoveredModels([]);
     setSaveMsg(null);
-    const res = await adminApi.updateSettings(settings);
-    setSettings(res.settings);
-    setSaveMsg('AI API settings saved.');
+    setFormError(null);
   }
 
-  async function handleTestLmStudio() {
-    if (!settings) return;
-    setLmTestResult(null);
-    const res = await adminApi.testLmStudio(settings.lm_studio_url, settings.lm_studio_api_key);
-    if (res.ok) {
-      setLmModels(res.models);
-      setLmTestResult({
-        ok: true,
-        msg: `Connected via ${res.source}. Found ${res.models.length} model(s).`,
-      });
-    } else {
-      setLmTestResult({ ok: false, msg: res.error || 'Connection failed.' });
+  function selectConfigForEdit(c: AiApiConfig) {
+    setEditingId(c.id);
+    setForm(configToForm(c));
+    setTestResult(null);
+    setDiscoveredModels([]);
+    setSaveMsg(null);
+    setFormError(null);
+  }
+
+  function handleProviderChange(provider: ApiProviderType) {
+    const kind: ApiConfigKind =
+      provider === 'lmstudio' || provider === 'generic_chat' ? 'chat' : 'image';
+    const defaultPath =
+      provider === 'lmstudio' || provider === 'generic_chat'
+        ? '/v1/chat/completions'
+        : provider === 'drawthings'
+          ? '/sdapi/v1/txt2img'
+          : '/v1/images/generations';
+
+    setForm((prev) => ({
+      ...prev,
+      kind,
+      provider_type: provider,
+      endpoint_path: prev.endpoint_path || defaultPath,
+    }));
+  }
+
+  async function handleSaveConfig(e: React.FormEvent) {
+    e.preventDefault();
+    setSaveMsg(null);
+    setFormError(null);
+    try {
+      const res = editingId
+        ? await adminApi.updateConfig(editingId, form)
+        : await adminApi.createConfig(form);
+      const listRes = await adminApi.listConfigs();
+      setConfigs(listRes.configs);
+      setEditingId(res.config.id);
+      setForm(configToForm(res.config));
+      setSaveMsg(`Saved "${res.config.name}".`);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to save config.');
     }
   }
 
-  async function handleTestDrawThings() {
-    if (!settings) return;
-    setDtTestResult(null);
-    const res = await adminApi.testDrawThings(settings.draw_things_url);
-    setDtTestResult({
-      ok: res.ok,
-      msg: res.ok ? 'Draw Things HTTP Server is reachable.' : res.error || 'Connection failed.',
-    });
+  async function handleActivate(id: string) {
+    await adminApi.activateConfig(id);
+    const listRes = await adminApi.listConfigs();
+    setConfigs(listRes.configs);
+    if (editingId === id) {
+      const updated = listRes.configs.find((c) => c.id === id);
+      if (updated) setForm(configToForm(updated));
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setFormError(null);
+    try {
+      await adminApi.deleteConfig(id);
+      const listRes = await adminApi.listConfigs();
+      setConfigs(listRes.configs);
+      if (editingId === id && listRes.configs[0]) {
+        selectConfigForEdit(listRes.configs[0]);
+      }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Could not delete config.');
+    }
+  }
+
+  async function handleTestConfig(id: string) {
+    setTestResult(null);
+    setDiscoveredModels([]);
+    try {
+      const res = await adminApi.testConfig(id);
+      if (res.ok) {
+        if (res.models) setDiscoveredModels(res.models);
+        const detail = res.models
+          ? `Connected (${res.source}). Found ${res.models.length} model(s).`
+          : 'Endpoint is reachable.';
+        setTestResult({ ok: true, msg: detail });
+      } else {
+        setTestResult({ ok: false, msg: res.error || 'Connection failed.' });
+      }
+    } catch (err) {
+      setTestResult({ ok: false, msg: err instanceof Error ? err.message : 'Test failed.' });
+    }
   }
 
   async function handleUpdateQuota(user: User, tokenQuota: number, imageQuota: number) {
@@ -170,7 +327,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
           <div className="min-w-0">
             <h1 className="text-base sm:text-lg font-bold text-white truncate">Admin Panel</h1>
             <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-              Manage LM Studio, Draw Things, user tokens, and guardrails
+              Manage multiple AI APIs, Draw Things sizes, custom params, tokens, and guardrails
             </p>
           </div>
         </div>
@@ -185,8 +342,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
 
       <div className="px-4 sm:px-6 pt-2 border-b border-slate-800 bg-slate-900/40 flex gap-2 overflow-x-auto whitespace-nowrap">
         {[
-          { id: 'apis', label: 'AI API Management', icon: Cpu },
-          { id: 'tokens', label: 'Token & Key Management', icon: KeyRound },
+          { id: 'apis', label: 'AI API Configs', icon: Cpu },
+          { id: 'tokens', label: 'Tokens & Quotas', icon: KeyRound },
           { id: 'users', label: 'Users & Guardrails', icon: Users },
         ].map((item) => {
           const Icon = item.icon;
@@ -208,73 +365,222 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
         })}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {tab === 'apis' && settings && (
-          <form onSubmit={handleSaveSettings} className="max-w-4xl space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-white">LM Studio (Chat API)</h2>
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        {tab === 'apis' && (
+          <div className="max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-white">Stored API Configurations</h2>
+                <div className="flex gap-1.5">
                   <button
                     type="button"
-                    onClick={handleTestLmStudio}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-xs text-indigo-300 hover:bg-indigo-600/30"
+                    onClick={() => startNewConfig('chat')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white"
                   >
-                    <Activity className="w-3.5 h-3.5" />
-                    Test & List Models
+                    <Plus className="w-3.5 h-3.5" />
+                    Chat API
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startNewConfig('image')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-[11px] font-semibold text-white"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Image API
                   </button>
                 </div>
+              </div>
 
+              <div className="space-y-2.5">
+                {configs.map((c) => {
+                  const isEditing = editingId === c.id;
+                  return (
+                    <div
+                      key={c.id}
+                      onClick={() => selectConfigForEdit(c)}
+                      className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+                        isEditing
+                          ? 'bg-indigo-600/15 border-indigo-500/60'
+                          : 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-bold text-white">{c.name}</span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                                c.kind === 'chat'
+                                  ? 'bg-indigo-500/20 text-indigo-300'
+                                  : 'bg-fuchsia-500/20 text-fuchsia-300'
+                              }`}
+                            >
+                              {c.provider_type}
+                            </span>
+                            {c.is_active === 1 && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate mt-1">
+                            {c.base_url}
+                            {c.endpoint_path}
+                          </div>
+                          {c.kind === 'image' && (
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              {c.width}x{c.height} • Steps {c.steps} • Persona:{' '}
+                              {c.include_persona === 1 ? 'On' : 'Off'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        {c.is_active === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleActivate(c.id)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-[11px] font-medium text-emerald-300 hover:bg-emerald-600/30"
+                          >
+                            Set Active
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleTestConfig(c.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200"
+                        >
+                          <Activity className="w-3 h-3" />
+                          Test
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(c.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-[11px] text-rose-300"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleSaveConfig}
+              className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 h-fit"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-white">
+                  {editingId ? `Edit "${form.name}"` : `Create ${form.kind.toUpperCase()} API Config`}
+                </h2>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                    className="rounded border-slate-700 bg-slate-950"
+                  />
+                  Active default for {form.kind}
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
+                  <label className="block text-xs text-slate-400 mb-1">Config Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">Provider Type</label>
+                  <select
+                    value={form.provider_type}
+                    onChange={(e) => handleProviderChange(e.target.value as ApiProviderType)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  >
+                    <option value="lmstudio">LM Studio (Chat)</option>
+                    <option value="generic_chat">Generic Chat API (OpenAI / Custom)</option>
+                    <option value="drawthings">Draw Things (Image)</option>
+                    <option value="generic_image">Generic Image API (REST / DALL-E)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
                   <label className="block text-xs text-slate-400 mb-1">Base URL</label>
                   <input
                     type="url"
-                    value={settings.lm_studio_url}
-                    onChange={(e) => setSettings({ ...settings, lm_studio_url: e.target.value })}
+                    required
+                    value={form.base_url}
+                    onChange={(e) => setForm({ ...form, base_url: e.target.value })}
+                    placeholder="http://localhost:1234"
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">API Key (optional)</label>
-                  <input
-                    type="password"
-                    value={settings.lm_studio_api_key}
-                    onChange={(e) => setSettings({ ...settings, lm_studio_api_key: e.target.value })}
-                    placeholder="lm-studio"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Active Chat Model</label>
+                  <label className="block text-xs text-slate-400 mb-1">Endpoint Path</label>
                   <input
                     type="text"
-                    value={settings.lm_studio_model}
-                    onChange={(e) => setSettings({ ...settings, lm_studio_model: e.target.value })}
-                    placeholder="local-model or exact model key"
+                    value={form.endpoint_path}
+                    onChange={(e) => setForm({ ...form, endpoint_path: e.target.value })}
+                    placeholder="/v1/chat/completions"
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                   />
-                  {lmModels.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {lmModels.map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setSettings({ ...settings, lm_studio_model: m.id })}
-                          className={`px-2 py-0.5 rounded text-[11px] border ${
-                            settings.lm_studio_model === m.id
-                              ? 'bg-indigo-600 text-white border-indigo-500'
-                              : 'bg-slate-950 text-slate-300 border-slate-700'
-                          }`}
-                        >
-                          {m.id} ({m.state})
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">API Key / Bearer Token</label>
+                  <input
+                    type="password"
+                    value={form.api_key}
+                    onChange={(e) => setForm({ ...form, api_key: e.target.value })}
+                    placeholder="Optional secret token"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">Model Name</label>
+                  <input
+                    type="text"
+                    value={form.model}
+                    onChange={(e) => setForm({ ...form, model: e.target.value })}
+                    placeholder="Leave empty for server default"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              {discoveredModels.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {discoveredModels.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setForm({ ...form, model: m.id })}
+                      className={`px-2 py-0.5 rounded text-[11px] border ${
+                        form.model === m.id
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : 'bg-slate-950 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {m.id} ({m.state})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {form.kind === 'chat' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Temperature</label>
@@ -283,10 +589,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                       step="0.05"
                       min="0"
                       max="2"
-                      value={settings.lm_temperature}
-                      onChange={(e) =>
-                        setSettings({ ...settings, lm_temperature: Number(e.target.value) })
-                      }
+                      value={form.temperature}
+                      onChange={(e) => setForm({ ...form, temperature: Number(e.target.value) })}
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                     />
                   </div>
@@ -294,141 +598,181 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                     <label className="block text-xs text-slate-400 mb-1">Max Tokens</label>
                     <input
                       type="number"
-                      min="64"
+                      min="32"
                       max="16384"
-                      value={settings.lm_max_tokens}
-                      onChange={(e) =>
-                        setSettings({ ...settings, lm_max_tokens: Number(e.target.value) })
-                      }
+                      value={form.max_tokens}
+                      onChange={(e) => setForm({ ...form, max_tokens: Number(e.target.value) })}
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                     />
                   </div>
                 </div>
-
-                {lmTestResult && (
-                  <div
-                    className={`flex items-center gap-2 text-xs px-3 py-2 rounded-xl border ${
-                      lmTestResult.ok
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                        : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                    }`}
-                  >
-                    {lmTestResult.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                    <span>{lmTestResult.msg}</span>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1.5">Image Size Presets</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {IMAGE_SIZE_PRESETS.map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => setForm({ ...form, width: p.w, height: p.h })}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] border ${
+                            form.width === p.w && form.height === p.h
+                              ? 'bg-fuchsia-600/25 border-fuchsia-500 text-fuchsia-200'
+                              : 'bg-slate-950 border-slate-800 text-slate-300'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                )}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">Width (px)</label>
+                      <input
+                        type="number"
+                        step="64"
+                        min="128"
+                        max="4096"
+                        value={form.width}
+                        onChange={(e) => setForm({ ...form, width: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">Height (px)</label>
+                      <input
+                        type="number"
+                        step="64"
+                        min="128"
+                        max="4096"
+                        value={form.height}
+                        onChange={(e) => setForm({ ...form, height: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">Steps</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="150"
+                        value={form.steps}
+                        onChange={(e) => setForm({ ...form, steps: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">CFG Scale</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="1"
+                        max="30"
+                        value={form.cfg_scale}
+                        onChange={(e) => setForm({ ...form, cfg_scale: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">Negative Prompt</label>
+                    <input
+                      type="text"
+                      value={form.negative_prompt}
+                      onChange={(e) => setForm({ ...form, negative_prompt: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    />
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={form.include_persona}
+                      onChange={(e) => setForm({ ...form, include_persona: e.target.checked })}
+                      className="rounded border-slate-700 bg-slate-950"
+                    />
+                    Send active chatbot persona details with image requests
+                  </label>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    Custom Body Params (JSON)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.custom_params_json}
+                    onChange={(e) => setForm({ ...form, custom_params_json: e.target.value })}
+                    placeholder='{"sampler_name": "UniPC", "seed": -1}'
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    Custom HTTP Headers (JSON)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.custom_headers_json}
+                    onChange={(e) => setForm({ ...form, custom_headers_json: e.target.value })}
+                    placeholder='{"X-Custom-Auth": "..."}'
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                  />
+                </div>
               </div>
 
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-white">Draw Things (Image API)</h2>
+              {testResult && (
+                <div
+                  className={`flex items-center gap-2 text-xs px-3 py-2 rounded-xl border ${
+                    testResult.ok
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                  }`}
+                >
+                  {testResult.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                  <span>{testResult.msg}</span>
+                </div>
+              )}
+
+              {formError && (
+                <div className="text-xs px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300">
+                  {formError}
+                </div>
+              )}
+
+              {saveMsg && (
+                <div className="text-xs px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                  {saveMsg}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                {editingId && (
                   <button
                     type="button"
-                    onClick={handleTestDrawThings}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-600/20 border border-fuchsia-500/40 text-xs text-fuchsia-300 hover:bg-fuchsia-600/30"
+                    onClick={() => handleTestConfig(editingId)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white"
                   >
-                    <Activity className="w-3.5 h-3.5" />
-                    Test Server
+                    <Activity className="w-4 h-4" />
+                    Test Saved
                   </button>
-                </div>
-
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Base URL</label>
-                  <input
-                    type="url"
-                    value={settings.draw_things_url}
-                    onChange={(e) => setSettings({ ...settings, draw_things_url: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Checkpoint / Model (optional)</label>
-                  <input
-                    type="text"
-                    value={settings.draw_things_model}
-                    onChange={(e) => setSettings({ ...settings, draw_things_model: e.target.value })}
-                    placeholder="Leave empty to use active Draw Things model"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Steps</label>
-                    <input
-                      type="number"
-                      value={settings.draw_things_steps}
-                      onChange={(e) =>
-                        setSettings({ ...settings, draw_things_steps: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">CFG Scale</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={settings.draw_things_cfg_scale}
-                      onChange={(e) =>
-                        setSettings({ ...settings, draw_things_cfg_scale: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Width (px)</label>
-                    <input
-                      type="number"
-                      step="64"
-                      value={settings.draw_things_width}
-                      onChange={(e) =>
-                        setSettings({ ...settings, draw_things_width: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Height (px)</label>
-                    <input
-                      type="number"
-                      step="64"
-                      value={settings.draw_things_height}
-                      onChange={(e) =>
-                        setSettings({ ...settings, draw_things_height: Number(e.target.value) })
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                    />
-                  </div>
-                </div>
-
-                {dtTestResult && (
-                  <div
-                    className={`flex items-center gap-2 text-xs px-3 py-2 rounded-xl border ${
-                      dtTestResult.ok
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                        : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                    }`}
-                  >
-                    {dtTestResult.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                    <span>{dtTestResult.msg}</span>
-                  </div>
                 )}
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
+                >
+                  <Save className="w-4 h-4" />
+                  {editingId ? 'Save Changes' : 'Create Config'}
+                </button>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl p-4">
-              <div className="text-xs text-emerald-300">{saveMsg}</div>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
-              >
-                <Save className="w-4 h-4" />
-                Save AI API Settings
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
         )}
 
         {tab === 'tokens' && (
@@ -441,13 +785,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                 </div>
               </div>
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <div className="text-xs text-slate-400">LM Studio Chat Tokens</div>
+                <div className="text-xs text-slate-400">Chat Tokens</div>
                 <div className="text-2xl font-bold text-indigo-300 mt-1">
                   {usageSummary.chat_tokens.toLocaleString()}
                 </div>
               </div>
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <div className="text-xs text-slate-400">Draw Things Images Created</div>
+                <div className="text-xs text-slate-400">Images Created</div>
                 <div className="text-2xl font-bold text-fuchsia-300 mt-1">
                   {usageSummary.image_count}
                 </div>

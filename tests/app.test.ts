@@ -168,4 +168,130 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
 
     await db.close();
   });
+
+  it('supports multiple stored chat/image configs, custom params, configurable image sizes, and persona enrichment', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'admin', password: 'admin1234' });
+    const adminToken = adminLogin.body.token as string;
+
+    const userLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'alex', password: 'user1234' });
+    const alexToken = userLogin.body.token as string;
+
+    // 1. Admin creates a generic chat config with custom params and headers
+    const createChatCfg = await request(app)
+      .post('/api/admin/configs')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Generic OpenAI API',
+        kind: 'chat',
+        provider_type: 'generic_chat',
+        base_url: 'https://api.example.local',
+        endpoint_path: '/v2/chat',
+        api_key: 'secret-chat-key',
+        model: 'custom-7b',
+        custom_params_json: '{"top_p":0.92}',
+        custom_headers_json: '{"X-Tenant":"chitchat"}',
+        is_active: true,
+      });
+    expect(createChatCfg.status).toBe(201);
+    const chatCfgId = createChatCfg.body.config.id as string;
+
+    // 2. Admin creates a Draw Things config with custom size, custom params, and persona enrichment
+    const createImgCfg = await request(app)
+      .post('/api/admin/configs')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Draw Things Widescreen',
+        kind: 'image',
+        provider_type: 'drawthings',
+        base_url: 'http://localhost:7860',
+        endpoint_path: '/sdapi/v1/txt2img',
+        width: 1024,
+        height: 576,
+        steps: 24,
+        include_persona: true,
+        custom_params_json: '{"sampler_name":"UniPC"}',
+        is_active: true,
+      });
+    expect(createImgCfg.status).toBe(201);
+    const imgCfgId = createImgCfg.body.config.id as string;
+
+    // 3. Regular user lists configs without leaking secrets
+    const safeConfigsRes = await request(app)
+      .get('/api/chats/configs')
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(safeConfigsRes.status).toBe(200);
+    expect(safeConfigsRes.body.configs.some((c: { id: string }) => c.id === chatCfgId)).toBe(true);
+    expect(safeConfigsRes.body.configs[0].api_key).toBeUndefined();
+
+    const chatsRes = await request(app)
+      .get('/api/chats')
+      .set('Authorization', `Bearer ${alexToken}`);
+    const chatId = chatsRes.body.chats[0].id as string;
+
+    // 4. Verify generic chat API receives custom params, custom headers, and JSON response
+    let capturedChatBody: Record<string, unknown> = {};
+    let capturedChatHeaders: Record<string, string> = {};
+    globalThis.fetch = vi.fn(async (_url, init) => {
+      capturedChatBody = JSON.parse(String(init?.body ?? '{}'));
+      capturedChatHeaders = (init?.headers ?? {}) as Record<string, string>;
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Hey from generic API!' } }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const chatMsgRes = await request(app)
+      .post(`/api/chats/${chatId}/messages`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ content: 'Testing generic chat config', config_id: chatCfgId });
+    expect(chatMsgRes.status).toBe(200);
+    expect(chatMsgRes.text).toContain('Hey from generic API!');
+    expect(capturedChatBody.top_p).toBe(0.92);
+    expect(capturedChatHeaders['X-Tenant']).toBe('chitchat');
+
+    // 5. Verify image API receives custom size, custom params, and persona context
+    let capturedImgBody: Record<string, unknown> = {};
+    globalThis.fetch = vi.fn(async (_url, init) => {
+      capturedImgBody = JSON.parse(String(init?.body ?? '{}'));
+      return new Response(JSON.stringify({ images: ['ZmFrZV9pbWc='] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const imgRes = await request(app)
+      .post(`/api/chats/${chatId}/image`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ prompt: 'cafe window in rain', config_id: imgCfgId });
+    expect(imgRes.status).toBe(200);
+    expect(capturedImgBody.width).toBe(1024);
+    expect(capturedImgBody.height).toBe(576);
+    expect(capturedImgBody.sampler_name).toBe('UniPC');
+    expect(String(capturedImgBody.prompt)).toContain('Aanya Sharma');
+
+    // 6. Verify progress polling returns blurred preview when Draw Things supports it
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ progress: 0.48, current_image: 'cHJldmlldw==' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    ) as unknown as typeof fetch;
+
+    const progRes = await request(app)
+      .get(`/api/chats/image-progress?config_id=${imgCfgId}`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(progRes.status).toBe(200);
+    expect(progRes.body.supported).toBe(true);
+    expect(progRes.body.progress).toBe(48);
+    expect(progRes.body.previewDataUrl).toBe('data:image/png;base64,cHJldmlldw==');
+
+    await db.close();
+  });
 });

@@ -2,11 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { DbClient } from '../db/database.js';
-import { getAiSettings, getChatContext, getPersonaById, getUserChatById } from '../db/queries.js';
+import {
+  getChatContext,
+  getPersonaById,
+  getUserChatById,
+  listApiConfigs,
+  resolveApiConfig,
+} from '../db/queries.js';
 import { createAuthMiddleware, type AuthenticatedRequest } from '../middleware/auth.js';
-import { generateDrawThingsImage } from '../services/drawthings.js';
+import { fetchImageGenerationProgress, generateConfiguredImage } from '../services/drawthings.js';
 import { evaluateGuardrail } from '../services/guardrails.js';
-import { streamLmStudioChat } from '../services/lmstudio.js';
+import { streamChatCompletion } from '../services/lmstudio.js';
 import { buildOlderTurnsRecap, rememberFactsFromMessage } from '../services/memory.js';
 import { buildSystemPrompt, normalizeMessagesForLlm, parsePinnedFacts } from '../services/promptBuilder.js';
 import { hasChatQuota, hasImageQuota, recordChatUsage, recordImageUsage } from '../services/tokens.js';
@@ -48,11 +54,16 @@ const updateContextSchema = z.object({
 
 const sendMessageSchema = z.object({
   content: z.string().trim().min(1).max(4000),
+  config_id: z.string().min(1).optional(),
 });
 
 const createImageSchema = z.object({
   prompt: z.string().trim().min(1).max(1000),
   negative_prompt: z.string().max(500).optional(),
+  config_id: z.string().min(1).optional(),
+  width: z.number().int().min(128).max(4096).optional(),
+  height: z.number().int().min(128).max(4096).optional(),
+  send_persona: z.boolean().optional(),
 });
 
 function writeSseEvent(res: { write: (chunk: string) => boolean }, event: string, data: unknown): void {
@@ -63,16 +74,44 @@ export function createChatsRouter(db: DbClient): Router {
   const router = Router();
   const { requireAuth } = createAuthMiddleware(db);
 
+  // Publicly readable non-secret config summaries so users can pick saved Chat/Image APIs.
+  router.get('/configs', requireAuth, async (_req, res) => {
+    const all = await listApiConfigs(db);
+    const safeConfigs = all.map((c) => ({
+      id: c.id,
+      name: c.name,
+      kind: c.kind,
+      provider_type: c.provider_type,
+      model: c.model,
+      width: c.width,
+      height: c.height,
+      include_persona: c.include_persona === 1,
+      is_active: c.is_active === 1,
+    }));
+    res.json({ configs: safeConfigs });
+  });
+
+  // Poll real-time progress and blurred preview image when Draw Things / A1111 supports it.
+  router.get('/image-progress', requireAuth, async (req, res) => {
+    const configId = typeof req.query.config_id === 'string' ? req.query.config_id : undefined;
+    try {
+      const apiConfig = await resolveApiConfig(db, 'image', configId);
+      const progress = await fetchImageGenerationProgress(apiConfig);
+      res.json(progress);
+    } catch {
+      res.json({ supported: false, progress: 0, previewDataUrl: null });
+    }
+  });
+
   router.get('/', requireAuth, async (req: AuthenticatedRequest, res) => {
-    const rows = await db.query(
+    const chats = await db.query<Record<string, unknown>>(
       `SELECT
         c.*,
         p.name AS persona_name,
         p.avatar_emoji AS persona_avatar,
         p.avatar_url AS persona_avatar_url,
         p.accent_color AS persona_color,
-        p.tagline AS persona_tagline,
-        (SELECT content FROM messages m WHERE m.chat_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message
+        p.tagline AS persona_tagline
       FROM chats c
       JOIN personalities p ON p.id = c.persona_id
       WHERE c.user_id = $1
@@ -80,7 +119,28 @@ export function createChatsRouter(db: DbClient): Router {
       [req.user!.id]
     );
 
-    res.json({ chats: rows });
+    const lastMessages = await db.query<{ chat_id: string; content: string }>(
+      `SELECT m.chat_id, m.content
+       FROM messages m
+       JOIN chats c ON c.id = m.chat_id
+       WHERE c.user_id = $1
+       ORDER BY m.created_at DESC`,
+      [req.user!.id]
+    );
+
+    const latestByChat = new Map<string, string>();
+    for (const row of lastMessages) {
+      if (!latestByChat.has(row.chat_id)) {
+        latestByChat.set(row.chat_id, row.content);
+      }
+    }
+
+    const enriched = chats.map((c) => ({
+      ...c,
+      last_message: latestByChat.get(String(c.id)) ?? null,
+    }));
+
+    res.json({ chats: enriched });
   });
 
   router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -344,7 +404,7 @@ export function createChatsRouter(db: DbClient): Router {
 
     await rememberFactsFromMessage(db, chat.id, parsed.data.content);
 
-    const settings = await getAiSettings(db);
+    const apiConfig = await resolveApiConfig(db, 'chat', parsed.data.config_id);
     const contextRow = await getChatContext(db, chat.id);
 
     const allRecent = await db.query<{ role: 'user' | 'assistant' | 'system'; content: string }>(
@@ -376,8 +436,8 @@ export function createChatsRouter(db: DbClient): Router {
     req.on('close', () => abortController.abort());
 
     try {
-      const result = await streamLmStudioChat({
-        settings,
+      const result = await streamChatCompletion({
+        apiConfig,
         messages: llmMessages,
         onToken: (delta) => writeSseEvent(res, 'delta', { content: delta }),
         signal: abortController.signal,
@@ -431,9 +491,9 @@ export function createChatsRouter(db: DbClient): Router {
         tokenQuota: user.token_quota,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'LM Studio request failed.';
+      const message = err instanceof Error ? err.message : 'Chat API request failed.';
       writeSseEvent(res, 'error', {
-        error: `${message} Check LM Studio server URL (${settings.lm_studio_url}) in Admin Panel.`,
+        error: `${message} Check "${apiConfig.name}" (${apiConfig.base_url}) in Admin Panel.`,
       });
     } finally {
       res.end();
@@ -516,19 +576,23 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
-    const settings = await getAiSettings(db);
+    const apiConfig = await resolveApiConfig(db, 'image', parsed.data.config_id);
 
     try {
-      const imgResult = await generateDrawThingsImage({
-        settings,
+      const imgResult = await generateConfiguredImage({
+        apiConfig,
         prompt: parsed.data.prompt,
         mode: chat.mode,
         negativePrompt: parsed.data.negative_prompt,
+        width: parsed.data.width,
+        height: parsed.data.height,
+        persona,
+        sendPersona: parsed.data.send_persona,
       });
 
       const assistantMsgId = randomUUID();
       const replyTime = new Date().toISOString();
-      const caption = `Here is what I pictured for "${parsed.data.prompt}":`;
+      const caption = `Here is what I pictured for "${imgResult.prompt}":`;
 
       await db.execute(
         `INSERT INTO messages (
@@ -571,9 +635,9 @@ export function createChatsRouter(db: DbClient): Router {
         creditsQuota: user.image_credits_quota,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Draw Things generation failed.';
+      const message = err instanceof Error ? err.message : 'Image generation failed.';
       res.status(502).json({
-        error: `${message} Check Draw Things HTTP server (${settings.draw_things_url}) in Admin Panel.`,
+        error: `${message} Check "${apiConfig.name}" (${apiConfig.base_url}) in Admin Panel.`,
       });
     }
   });

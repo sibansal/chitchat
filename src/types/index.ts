@@ -75,6 +75,45 @@ export interface ChatMessage {
   created_at: string;
 }
 
+export type ApiConfigKind = 'chat' | 'image';
+export type ApiProviderType = 'lmstudio' | 'generic_chat' | 'drawthings' | 'generic_image';
+
+export interface AiApiConfig {
+  id: string;
+  name: string;
+  kind: ApiConfigKind;
+  provider_type: ApiProviderType;
+  base_url: string;
+  endpoint_path: string;
+  api_key: string;
+  model: string;
+  temperature: number;
+  max_tokens: number;
+  width: number;
+  height: number;
+  steps: number;
+  cfg_scale: number;
+  negative_prompt: string;
+  include_persona: number;
+  custom_params_json: string;
+  custom_headers_json: string;
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SafeApiConfig {
+  id: string;
+  name: string;
+  kind: ApiConfigKind;
+  provider_type: ApiProviderType;
+  model: string;
+  width: number;
+  height: number;
+  include_persona: boolean;
+  is_active: boolean;
+}
+
 export interface AiSettings {
   id: number;
   lm_studio_url: string;

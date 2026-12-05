@@ -104,3 +104,27 @@ CREATE TABLE IF NOT EXISTS token_usage_logs (
   total_tokens INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ai_api_configs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  provider_type TEXT NOT NULL,
+  base_url TEXT NOT NULL,
+  endpoint_path TEXT NOT NULL DEFAULT '',
+  api_key TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  temperature DOUBLE PRECISION NOT NULL DEFAULT 0.85,
+  max_tokens INTEGER NOT NULL DEFAULT 600,
+  width INTEGER NOT NULL DEFAULT 768,
+  height INTEGER NOT NULL DEFAULT 768,
+  steps INTEGER NOT NULL DEFAULT 20,
+  cfg_scale DOUBLE PRECISION NOT NULL DEFAULT 7.0,
+  negative_prompt TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark',
+  include_persona INTEGER NOT NULL DEFAULT 0,
+  custom_params_json TEXT NOT NULL DEFAULT '{}',
+  custom_headers_json TEXT NOT NULL DEFAULT '{}',
+  is_active INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

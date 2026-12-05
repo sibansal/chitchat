@@ -342,6 +342,22 @@ export async function seedDatabase(db: DbClient): Promise<{
     usersCreated = 2;
   }
 
+  const configCountRow = await db.queryOne<{ cnt: string | number }>(
+    'SELECT COUNT(*) AS cnt FROM ai_api_configs'
+  );
+  if (Number(configCountRow?.cnt ?? 0) === 0) {
+    await db.execute(
+      `INSERT INTO ai_api_configs (
+        id, name, kind, provider_type, base_url, endpoint_path, api_key, model,
+        temperature, max_tokens, width, height, steps, cfg_scale, negative_prompt,
+        include_persona, custom_params_json, custom_headers_json, is_active, created_at, updated_at
+      ) VALUES
+      ('default-lmstudio', 'Local LM Studio', 'chat', 'lmstudio', $1, '/v1/chat/completions', $2, '', 0.85, 600, 768, 768, 20, 7.0, '', 0, '{}', '{}', 1, $4, $4),
+      ('default-drawthings', 'Local Draw Things', 'image', 'drawthings', $3, '/sdapi/v1/txt2img', '', '', 0.85, 600, 768, 768, 20, 7.0, 'blurry, low quality, deformed, watermark', 0, '{}', '{}', 1, $4, $4)`,
+      [config.defaultLmStudioUrl, config.defaultLmStudioApiKey, config.defaultDrawThingsUrl, now]
+    );
+  }
+
   return {
     settingsSeeded: settingsRes.rowCount > 0,
     personasUpserted: SEED_PERSONAS.length,

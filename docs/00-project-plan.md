@@ -42,12 +42,12 @@ This document records the project plan, scope, and implementation status.
 - [x] User can register with gender selection and sign in.
 - [x] Persona picker filters by user gender and supports random pick.
 - [x] Chat streams natural replies from LM Studio (with clear offline message if unreachable).
-- [x] Chat sends image requests to Draw Things and shows the interactive canvas during load time.
+- [x] Chat sends image requests to Draw Things or generic image APIs and shows the simple GIF or live blurred preview loader.
 - [x] Context binder saves scenario, pinned facts, and notes per chat thread.
 - [x] Hard safety guardrail blocks severe harm in both `censored` and `private` modes.
 - [x] Uncensored request inside `censored` chat triggers a playful, gender-tailored response.
 - [x] Private chat mode permits mature creative chat inside hard safety limits.
-- [x] Admin panel updates LM Studio / Draw Things settings, tests endpoints, and manages user tokens.
-- [x] All 9 Vitest tests pass and Vite + TypeScript production build succeeds.
+- [x] Admin panel manages multiple Chat and Image API configs, sizes, custom params, tokens, and guardrails.
+- [x] All 10 Vitest tests pass and Vite + TypeScript production build succeeds.
 - [x] Docker Compose builds and deploys `postgres`, `db-seed`, and `app` containers locally.
 - [x] India-based personas show AI portrait photos and auto-remember facts in mobile-first UI.

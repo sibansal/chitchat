@@ -1,67 +1,48 @@
 # AI API Integrations
 
-This document defines the HTTP endpoints and payloads for LM Studio and Draw Things.
+This document defines multi-provider Chat and Image API integrations stored in `ai_api_configs`.
 
-## 1. LM Studio API
+## 1. Multi-Config Provider Registry
 
-ChitChat reads the base URL from `ai_settings.lm_studio_url` (default `http://localhost:1234`).
-All requests include `Authorization: Bearer <lm_studio_api_key>` when `lm_studio_api_key` is set.
+Admins create and store multiple `chat` and `image` API configurations in PostgreSQL (`ai_api_configs`).
+Users pick any saved configuration in the chat composer or use the active default configuration.
+
+Supported `provider_type` values:
+- `lmstudio`: LM Studio native and OpenAI-compatible chat API.
+- `generic_chat`: Any OpenAI-compatible or custom JSON chat REST endpoint.
+- `drawthings`: Draw Things `/sdapi/v1/txt2img` and `/sdapi/v1/progress` HTTP API.
+- `generic_image`: Any generic HTTP image API returning Base64 JSON, URL JSON, or raw `image/*` bytes.
+
+Every configuration supports:
+- `custom_headers_json`: Extra HTTP headers merged with `Authorization: Bearer <api_key>`.
+- `custom_params_json`: Extra JSON keys merged into the outgoing request body.
+
+## 2. Chat APIs (`lmstudio` and `generic_chat`)
 
 ### List Models
-1. First try `GET <base_url>/api/v1/models` for detailed model status.
-2. Fall back to `GET <base_url>/v1/models` for standard OpenAI-compatible servers.
-3. Return a normalized list of `{ id, state, architecture }` to the Admin Panel.
+1. For `lmstudio`, try `GET <base_url>/api/v1/models` first, then `GET <base_url>/v1/models`.
+2. For `generic_chat`, try `GET <base_url>/v1/models` and fall back to probing `<base_url>`.
 
-### Stream Chat Completions
-Send `POST <base_url>/v1/chat/completions` with JSON body:
-
-```json
-{
-  "model": "<selected_or_loaded_model>",
-  "messages": [
-    { "role": "system", "content": "<persona + mode + bound context>" },
-    { "role": "user", "content": "Hey, how is your day going?" }
-  ],
-  "temperature": 0.85,
-  "max_tokens": 600,
-  "presence_penalty": 0.45,
-  "frequency_penalty": 0.35,
-  "stream": true,
-  "stream_options": { "include_usage": true }
-}
-```
-
-- Before sending to LM Studio, `rememberFactsFromMessage` extracts personal user facts into `chat_contexts`, and `buildOlderTurnsRecap` summarizes turns older than the 24-message window.
+### Stream or Fetch Completions
+Send `POST <base_url><endpoint_path>` (default `/v1/chat/completions`) with:
+- `model`, `messages`, `temperature`, `max_tokens`, `presence_penalty` (`0.45`), `frequency_penalty` (`0.35`), `stream: true`, and `...custom_params_json`.
+- `rememberFactsFromMessage` extracts personal user facts into `chat_contexts`, and `buildOlderTurnsRecap` summarizes turns older than the 24-message window.
 - `normalizeMessagesForLlm` folds leading `assistant` opener turns into the `system` prompt and merges adjacent same-role turns so Mistral and Jinja templates see strict `user` / `assistant` alternation.
-- The backend parses `data: {...}` SSE chunks from LM Studio.
-- Each delta token forwards immediately to the frontend over SSE.
-- If LM Studio does not return `usage`, the backend estimates tokens from character length (`ceil(chars / 4)`).
-- If LM Studio is unreachable, the backend sends a clear `error` SSE event with setup tips.
+- Both SSE streams (`text/event-stream`) and single JSON responses (`application/json`) are supported.
 
-## 2. Draw Things API
-
-ChitChat reads the base URL from `ai_settings.draw_things_url` (default `http://localhost:7860`).
+## 3. Image APIs (`drawthings` and `generic_image`)
 
 ### Check Server Status
 - Send `GET <base_url>/` with a 4-second timeout.
-- A `200 OK` JSON response confirms that the Draw Things HTTP server is active.
 
-### Create Image (`txt2img`)
-Send `POST <base_url>/sdapi/v1/txt2img` with JSON body:
+### Create Image
+Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Things, `/v1/images/generations` for generic image APIs) with:
+- Configurable `width` and `height` (from config defaults or per-request selector in Chat).
+- `steps`, `cfg_scale`, `negative_prompt`, optional `model`, and `...custom_params_json`.
+- If `include_persona` (`send_persona`) is enabled, the prompt includes the active chatbot persona (`name`, `persona_gender`, `tagline`), and `generic_image` payloads also receive a `persona` JSON object.
+- In `censored` mode, the backend appends `nsfw, nude, explicit` to `negative_prompt`.
 
-```json
-{
-  "prompt": "<user prompt with style hints>",
-  "negative_prompt": "blurry, low quality, deformed, watermark",
-  "width": 768,
-  "height": 768,
-  "steps": 20,
-  "cfg_scale": 7.0,
-  "seed": -1
-}
-```
-
-- If `ai_settings.draw_things_model` is non-empty, include `"model": "<model_name>"`.
-- Draw Things returns `{ "images": ["<base64_png>"], "parameters": {...}, "info": "..." }`.
-- The backend prefixes the first image with `data:image/png;base64,` before saving and returning it.
-- In `censored` mode, the backend appends `nsfw, nude, explicit` to `negative_prompt` and filters unsafe prompts first.
+### Live Preview Progress Polling
+- During image generation, the frontend polls `GET /api/chats/image-progress?config_id=...`.
+- The backend queries `GET <base_url>/sdapi/v1/progress?skip_current_image=false`.
+- If the server returns `current_image` and `progress`, the UI renders a blurred live preview image that clears as progress rises.

@@ -42,7 +42,8 @@ chitchat/
 │   ├── config.ts           # Environment and default configuration
 │   ├── types.ts            # Shared backend TypeScript interfaces
 │   ├── utils/
-│   │   └── crypto.ts       # Scrypt password hashing and SHA-256 API token helpers
+│   │   ├── crypto.ts       # Scrypt password hashing and SHA-256 API token helpers
+│   │   └── httpConfig.ts   # Custom JSON params, headers, and endpoint URL builder
 │   ├── db/
 │   │   ├── database.ts     # PostgreSQL pool wrapper and schema definition
 │   │   ├── queries.ts      # Shared typed PostgreSQL lookup helpers
@@ -62,6 +63,7 @@ chitchat/
 │       ├── chats.ts        # Chat threads, context binder, messages, and images
 │       └── admin.ts        # AI API config, token quotas, API keys, and users
 ├── public/
+│   ├── loading-image.gif   # Simple fallback GIF for image generation loading
 │   └── avatars/            # AI-generated Indian persona portrait photos
 ├── src/
 │   ├── main.tsx            # React mount entry
@@ -73,8 +75,8 @@ chitchat/
 │       ├── PersonaAvatar.tsx       # Portrait photo with emoji fallback badge
 │       ├── PersonaPicker.tsx       # Gender-matched persona grid and randomizer
 │       ├── ChatSidebar.tsx         # Thread list, mode badges, and token meter
-│       ├── ChatWindow.tsx          # Streaming chat messages and image triggers
-│       ├── InteractiveImageLoader.tsx # Interactive HTML5 canvas loader
+│       ├── ChatWindow.tsx          # Streaming chat messages, API selectors, and image triggers
+│       ├── ImageLoadingCard.tsx    # Simple GIF or live blurred preview loader with bar
 │       ├── ContextBinderDrawer.tsx # Scenario, pinned facts, and notes panel
 │       └── AdminPanel.tsx          # AI API settings, token, and user admin UI
 └── tests/                  # Vitest unit and integration tests
@@ -94,9 +96,9 @@ chitchat/
 ## 4. Image Request Lifecycle
 
 1. The user enters an image prompt or uses `/imagine <prompt>`.
-2. The browser shows the `InteractiveImageLoader` canvas inside the chat stream.
+2. The browser shows `ImageLoadingCard` (`public/loading-image.gif` or blurred live preview) with a progress bar.
 3. The backend checks hard safety guardrails and mode rules on the image prompt.
 4. The backend calls `POST /sdapi/v1/txt2img` on the configured Draw Things URL.
 5. Draw Things returns a Base64 PNG string.
 6. The backend stores the message and image metadata, deducts image token credits, and returns the image.
-7. The browser reveals the final image over the interactive canvas.
+7. The browser reveals the final image when the API finishes.

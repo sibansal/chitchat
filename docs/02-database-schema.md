@@ -15,7 +15,8 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 | :--- | :--- |
 | `users` | User accounts, gender selection, role (`user` or `admin`), and token quotas. |
 | `api_tokens` | User or admin personal API access tokens (hashed). |
-| `ai_settings` | Singleton configuration for LM Studio and Draw Things endpoints. |
+| `ai_api_configs` | Multiple stored Chat and Image API configurations (LM Studio, Draw Things, generic APIs). |
+| `ai_settings` | Singleton defaults for user token quotas and legacy settings sync. |
 | `personalities` | AI persona catalog with gender affinity, voice prompt, and avatar theme. |
 | `chats` | Chat threads owned by a user, linked to a persona and mode (`censored` or `private`). |
 | `chat_contexts` | Bound scenario, pinned facts JSON, and reference notes per chat thread. |
@@ -48,6 +49,29 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `is_revoked` (INTEGER): `1` if revoked, `0` if active.
 - `last_used_at` (TEXT): ISO timestamp or NULL.
 - `created_at` (TEXT): ISO timestamp.
+
+### `ai_api_configs`
+- `id` (TEXT PK): UUID or default slug (`default-lmstudio`, `default-drawthings`).
+- `name` (TEXT): Display label shown in Admin Panel and Chat selectors.
+- `kind` (TEXT): `chat` or `image`.
+- `provider_type` (TEXT): `lmstudio`, `generic_chat`, `drawthings`, or `generic_image`.
+- `base_url` (TEXT): Server base URL.
+- `endpoint_path` (TEXT): Request path (example: `/v1/chat/completions`, `/sdapi/v1/txt2img`).
+- `api_key` (TEXT): Bearer token or empty string.
+- `model` (TEXT): Model name or checkpoint string.
+- `temperature` (DOUBLE PRECISION): Sampling temperature for chat configs.
+- `max_tokens` (INTEGER): Token output limit for chat configs.
+- `width` (INTEGER): Output image width in pixels.
+- `height` (INTEGER): Output image height in pixels.
+- `steps` (INTEGER): Inference steps for image configs.
+- `cfg_scale` (DOUBLE PRECISION): Guidance scale for image configs.
+- `negative_prompt` (TEXT): Default negative prompt for image configs.
+- `include_persona` (INTEGER): `1` to send active chatbot persona with image requests, `0` otherwise.
+- `custom_params_json` (TEXT): JSON object of extra body fields merged into API payloads.
+- `custom_headers_json` (TEXT): JSON object of extra HTTP headers.
+- `is_active` (INTEGER): `1` for the active default config of that `kind`.
+- `created_at` (TEXT): ISO timestamp.
+- `updated_at` (TEXT): ISO timestamp.
 
 ### `ai_settings`
 - `id` (INTEGER PK): Fixed row `1`.

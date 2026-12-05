@@ -1,4 +1,5 @@
 import type {
+  AiApiConfig,
   AiSettings,
   ApiTokenItem,
   ChatContext,
@@ -10,6 +11,7 @@ import type {
   LmStudioModel,
   Persona,
   PinnedFact,
+  SafeApiConfig,
   User,
 } from '../types';
 
@@ -99,6 +101,15 @@ export const personasApi = {
 };
 
 export const chatsApi = {
+  listConfigs() {
+    return apiFetch<{ configs: SafeApiConfig[] }>('/api/chats/configs');
+  },
+  getImageProgress(configId?: string) {
+    const query = configId ? `?config_id=${encodeURIComponent(configId)}` : '';
+    return apiFetch<{ supported: boolean; progress: number; previewDataUrl: string | null }>(
+      `/api/chats/image-progress${query}`
+    );
+  },
   list() {
     return apiFetch<{ chats: ChatSummary[] }>('/api/chats');
   },
@@ -139,7 +150,17 @@ export const chatsApi = {
       body: JSON.stringify(payload),
     });
   },
-  generateImage(chatId: string, prompt: string, negative_prompt?: string) {
+  generateImage(
+    chatId: string,
+    payload: {
+      prompt: string;
+      negative_prompt?: string;
+      config_id?: string;
+      width?: number;
+      height?: number;
+      send_persona?: boolean;
+    }
+  ) {
     return apiFetch<{
       blocked: boolean;
       trigger?: GuardrailTrigger;
@@ -149,13 +170,14 @@ export const chatsApi = {
       creditsQuota?: number;
     }>(`/api/chats/${chatId}/image`, {
       method: 'POST',
-      body: JSON.stringify({ prompt, negative_prompt }),
+      body: JSON.stringify(payload),
     });
   },
   async streamMessage(
     chatId: string,
     content: string,
     handlers: {
+      configId?: string;
       onStart?: (data: { userMessageId: string; assistantMessageId: string }) => void;
       onDelta: (delta: string) => void;
       onDone: (data: {
@@ -174,7 +196,7 @@ export const chatsApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, config_id: handlers.configId }),
     });
 
     if (!res.ok || !res.body) {
@@ -186,7 +208,7 @@ export const chatsApi = {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
-    let currentEvent = 'message';
+    const currentEvent = 'message';
 
     while (true) {
       const { done, value } = await reader.read();
@@ -226,7 +248,60 @@ export const chatsApi = {
   },
 };
 
+export interface SaveApiConfigPayload {
+  name: string;
+  kind: 'chat' | 'image';
+  provider_type: 'lmstudio' | 'generic_chat' | 'drawthings' | 'generic_image';
+  base_url: string;
+  endpoint_path: string;
+  api_key: string;
+  model: string;
+  temperature: number;
+  max_tokens: number;
+  width: number;
+  height: number;
+  steps: number;
+  cfg_scale: number;
+  negative_prompt: string;
+  include_persona: boolean;
+  custom_params_json: string;
+  custom_headers_json: string;
+  is_active: boolean;
+}
+
 export const adminApi = {
+  listConfigs() {
+    return apiFetch<{ configs: AiApiConfig[] }>('/api/admin/configs');
+  },
+  createConfig(payload: SaveApiConfigPayload) {
+    return apiFetch<{ config: AiApiConfig }>('/api/admin/configs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  updateConfig(id: string, payload: Partial<SaveApiConfigPayload>) {
+    return apiFetch<{ config: AiApiConfig }>(`/api/admin/configs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  activateConfig(id: string) {
+    return apiFetch<{ config: AiApiConfig }>(`/api/admin/configs/${id}/activate`, {
+      method: 'POST',
+    });
+  },
+  testConfig(id: string) {
+    return apiFetch<{
+      ok: boolean;
+      models?: LmStudioModel[];
+      source?: string;
+      info?: unknown;
+      error?: string;
+    }>(`/api/admin/configs/${id}/test`, { method: 'POST' });
+  },
+  deleteConfig(id: string) {
+    return apiFetch<{ ok: boolean }>(`/api/admin/configs/${id}`, { method: 'DELETE' });
+  },
   getSettings() {
     return apiFetch<{ settings: AiSettings }>('/api/admin/settings');
   },
@@ -300,12 +375,11 @@ export const adminApi = {
     return apiFetch<{ ok: boolean }>(`/api/admin/tokens/${id}`, { method: 'DELETE' });
   },
   testGuardrail(payload: { text: string; mode: ChatMode; gender: Gender; persona_id?: string }) {
-    return apiFetch<{ decision: { allowed: boolean; trigger: GuardrailTrigger; reply?: string; reason?: string } }>(
-      '/api/admin/guardrail-check',
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
-    );
+    return apiFetch<{
+      decision: { allowed: boolean; trigger: GuardrailTrigger; reply?: string; reason?: string };
+    }>('/api/admin/guardrail-check', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 };

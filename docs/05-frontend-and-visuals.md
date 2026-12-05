@@ -1,6 +1,6 @@
-# Frontend Views and Interactive Visuals
+# Frontend Views and Image Loader
 
-This document defines the mobile-first user interface screens and the interactive image loader.
+This document defines the mobile-first user interface screens and the simple image loading card.
 
 ## 1. Mobile-First Layout and Core Screens
 
@@ -17,26 +17,20 @@ All screens use `100dvh` height, touch-friendly controls, and safe-area bottom p
 3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx`)**:
    - On mobile, `ChatSidebar` opens as a slide-over drawer from the header menu button.
    - On desktop (`md:` and up), `ChatSidebar` stays pinned on the left.
-   - Center area shows human-style chat bubbles, typing animation, and an image bar (`/imagine <prompt>` or `Image` button).
+   - Composer lets the user switch between `Chat` and `Image` modes, pick any stored Chat or Image API config, pick image size, and toggle **Persona** enrichment for images.
 4. **Context Binder Drawer (`ContextBinderDrawer.tsx`)**:
    - Slides open from the top bar of any chat thread.
    - Lets the user edit **Scenario**, add/remove **Pinned Facts**, and store **Reference Notes**.
 5. **Admin Panel (`AdminPanel.tsx`)**:
    - Accessible only to users with `role = 'admin'`.
-   - Tab 1: **AI API Settings** — edit LM Studio and Draw Things URLs, keys, models, and run live connection tests.
-   - Tab 2: **Token Management** — inspect user token usage, adjust user chat/image quotas, reset counters, and manage API access tokens.
-   - Tab 3: **Users and Guardrails** — toggle user active state, switch roles, and test guardrail detection live.
+   - Tab 1: **AI API Configs** — create, edit, delete, test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configurations with size presets, custom JSON params, custom HTTP headers, and the persona image option.
+   - Tab 2: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
+   - Tab 3: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
 
-## 2. Interactive Image Load Visuals (`InteractiveImageLoader.tsx`)
+## 2. Simple Image Loading Card (`ImageLoadingCard.tsx`)
 
-While Draw Things renders an image, the user sees an interactive HTML5 Canvas instead of a static spinner.
-
-### Interactive Features
-1. **Latent Stardust Field**: 120 glowing particles drift in a dark frame.
-2. **Pointer and Touch Ripple**: Moving a cursor or dragging a finger pulls particles; tapping emits a light burst.
-3. **Visual Style Switcher**: Users can click buttons to switch modes during load time:
-   - `Constellation` (connected glowing nodes)
-   - `Liquid Prism` (orb waves and color trails)
-   - `Neural Grid` (pulsing matrix cells)
-4. **Interactive Prompt Sparks**: Floating clickable pills show playful status lines (example: `Mixing colors`, `Focusing lens`, `Dreaming details`) and give tactile feedback.
-5. **Fake-to-Real Progress Bar**: Smooth asymptotic progress advances while waiting and snaps to `100%` with a reveal transition when Draw Things finishes.
+While an image API generates an image, the chat stream shows `ImageLoadingCard`:
+1. Polls `GET /api/chats/image-progress` every `750ms`.
+2. If the backend returns a `previewDataUrl` from Draw Things, shows the real-time preview with CSS blur that decreases as progress rises.
+3. If live preview is not supported or not ready, shows `/loading-image.gif`.
+4. Overlays a simple progress bar and percentage (`0%` to `98%`) above the prompt label.

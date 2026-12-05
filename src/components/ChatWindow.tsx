@@ -9,11 +9,19 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  UserCheck,
 } from 'lucide-react';
 import { chatsApi } from '../api/client';
-import type { ChatContext, ChatMessage, ChatMode, ChatSummary, Persona } from '../types';
+import type {
+  ChatContext,
+  ChatMessage,
+  ChatMode,
+  ChatSummary,
+  Persona,
+  SafeApiConfig,
+} from '../types';
 import { ContextBinderDrawer } from './ContextBinderDrawer';
-import { InteractiveImageLoader } from './InteractiveImageLoader';
+import { ImageLoadingCard } from './ImageLoadingCard';
 import { PersonaAvatar } from './PersonaAvatar';
 
 interface ChatWindowProps {
@@ -22,6 +30,8 @@ interface ChatWindowProps {
   onChatUpdated: (updated: Partial<ChatSummary>) => void;
   onQuotaUpdated: (tokensUsed: number, imageCreditsUsed?: number) => void;
 }
+
+const SIZE_OPTIONS = ['512x512', '768x768', '1024x1024', '768x1024', '1024x576'];
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
@@ -46,7 +56,35 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [chatConfigs, setChatConfigs] = useState<SafeApiConfig[]>([]);
+  const [imageConfigs, setImageConfigs] = useState<SafeApiConfig[]>([]);
+  const [selectedChatConfigId, setSelectedChatConfigId] = useState<string>('');
+  const [selectedImageConfigId, setSelectedImageConfigId] = useState<string>('');
+  const [imageSize, setImageSize] = useState<string>('default');
+  const [sendPersonaInImage, setSendPersonaInImage] = useState<boolean>(false);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    chatsApi
+      .listConfigs()
+      .then((res) => {
+        const chatsList = res.configs.filter((c) => c.kind === 'chat');
+        const imgsList = res.configs.filter((c) => c.kind === 'image');
+        setChatConfigs(chatsList);
+        setImageConfigs(imgsList);
+
+        const activeChat = chatsList.find((c) => c.is_active) ?? chatsList[0];
+        if (activeChat) setSelectedChatConfigId(activeChat.id);
+
+        const activeImg = imgsList.find((c) => c.is_active) ?? imgsList[0];
+        if (activeImg) {
+          setSelectedImageConfigId(activeImg.id);
+          setSendPersonaInImage(activeImg.include_persona);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +114,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingText, generatingImagePrompt]);
 
+  function handleSelectImageConfig(id: string) {
+    setSelectedImageConfigId(id);
+    const found = imageConfigs.find((c) => c.id === id);
+    if (found) {
+      setSendPersonaInImage(found.include_persona);
+    }
+  }
+
   async function toggleChatMode(nextMode: ChatMode) {
     if (!chat || chat.mode === nextMode) return;
     try {
@@ -91,8 +137,25 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (!chat || generatingImagePrompt) return;
     setError(null);
     setGeneratingImagePrompt(promptText);
+
+    let width: number | undefined;
+    let height: number | undefined;
+    if (imageSize !== 'default' && imageSize.includes('x')) {
+      const [w, h] = imageSize.split('x').map(Number);
+      if (w > 0 && h > 0) {
+        width = w;
+        height = h;
+      }
+    }
+
     try {
-      const res = await chatsApi.generateImage(chat.id, promptText);
+      const res = await chatsApi.generateImage(chat.id, {
+        prompt: promptText,
+        config_id: selectedImageConfigId || undefined,
+        width,
+        height,
+        send_persona: sendPersonaInImage,
+      });
       setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
       onChatUpdated({ id: chat.id, last_message: res.assistantMessage.content });
       if (!res.blocked && res.creditsUsed !== undefined) {
@@ -140,6 +203,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
     let accumulated = '';
     await chatsApi.streamMessage(chat.id, trimmed, {
+      configId: selectedChatConfigId || undefined,
       onDelta(delta) {
         accumulated += delta;
         setStreamingText(accumulated);
@@ -149,7 +213,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         setMessages((prev) => [...prev, doneData.assistantMessage]);
         onChatUpdated({ id: chat.id, last_message: doneData.assistantMessage.content });
         onQuotaUpdated(doneData.tokensUsed);
-        // Refresh bound context silently so auto-remembered facts appear immediately
         chatsApi
           .get(chat.id)
           .then((res) => setContext(res.context))
@@ -182,6 +245,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     (context.scenario.trim() ? 1 : 0) +
     context.pinned_facts.length +
     (context.reference_notes.trim() ? 1 : 0);
+
+  const selectedImgCfg = imageConfigs.find((c) => c.id === selectedImageConfigId);
 
   return (
     <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950 relative">
@@ -217,7 +282,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               {streamingText !== null ? (
                 <span className="text-indigo-400 animate-pulse">typing...</span>
               ) : generatingImagePrompt ? (
-                <span className="text-fuchsia-400 animate-pulse">creating visual...</span>
+                <span className="text-fuchsia-400 animate-pulse">creating image...</span>
               ) : (
                 <span>Online</span>
               )}
@@ -338,7 +403,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     />
                     {msg.image_prompt && (
                       <div className="px-3 py-1.5 text-[11px] text-slate-400 border-t border-slate-800">
-                        Draw Things: {msg.image_prompt}
+                        Prompt: {msg.image_prompt}
                       </div>
                     )}
                   </div>
@@ -388,7 +453,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 roundedClass="rounded-lg"
               />
             </div>
-            <InteractiveImageLoader prompt={generatingImagePrompt} />
+            <ImageLoadingCard
+              prompt={generatingImagePrompt}
+              configId={selectedImageConfigId || undefined}
+            />
           </div>
         )}
 
@@ -406,7 +474,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         className="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-slate-800 bg-slate-900/80 backdrop-blur"
       >
         <div className="max-w-3xl mx-auto flex flex-col gap-2">
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setComposerMode('chat')}
@@ -431,9 +499,70 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <ImageIcon className="w-3.5 h-3.5" />
               Image
             </button>
-            <span className="text-[11px] text-slate-500 ml-auto hidden sm:inline">
-              Tip: Type <code className="text-slate-400">/imagine sunset cafe</code> anytime
-            </span>
+
+            {composerMode === 'chat' && chatConfigs.length > 0 && (
+              <select
+                value={selectedChatConfigId}
+                onChange={(e) => setSelectedChatConfigId(e.target.value)}
+                aria-label="Chat API config"
+                className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-indigo-500 max-w-44 truncate"
+              >
+                {chatConfigs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {composerMode === 'image' && (
+              <>
+                {imageConfigs.length > 0 && (
+                  <select
+                    value={selectedImageConfigId}
+                    onChange={(e) => handleSelectImageConfig(e.target.value)}
+                    aria-label="Image API config"
+                    className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-fuchsia-500 max-w-40 truncate"
+                  >
+                    {imageConfigs.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <select
+                  value={imageSize}
+                  onChange={(e) => setImageSize(e.target.value)}
+                  aria-label="Image size"
+                  className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-fuchsia-500"
+                >
+                  <option value="default">
+                    {selectedImgCfg ? `${selectedImgCfg.width}x${selectedImgCfg.height}` : 'Default'}
+                  </option>
+                  {SIZE_OPTIONS.map((sz) => (
+                    <option key={sz} value={sz}>
+                      {sz}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setSendPersonaInImage((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border transition ${
+                    sendPersonaInImage
+                      ? 'bg-fuchsia-600/20 border-fuchsia-500/50 text-fuchsia-200'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                  title="Send current chatbot persona context to image API"
+                >
+                  <UserCheck className="w-3 h-3" />
+                  Persona
+                </button>
+              </>
+            )}
           </div>
 
           <div className="flex gap-2">
@@ -443,7 +572,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 composerMode === 'image'
-                  ? 'Describe the image for Draw Things...'
+                  ? 'Describe the image...'
                   : `Message ${persona.name}...`
               }
               className="flex-1 min-w-0 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-950 border border-slate-800 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
