@@ -2,32 +2,90 @@ syntax = "proto3";
 
 message EchoRequest {
   string name = 1;
+  optional string sharedSecret = 2;
+}
+
+message MetadataOverride {
+  bytes models = 1;
+  bytes loras = 2;
+  bytes controlNets = 3;
+  bytes textualInversions = 4;
+  bytes upscalers = 5;
 }
 
 message EchoReply {
   string message = 1;
+  repeated string files = 2;
+  optional MetadataOverride override = 3;
+  bool sharedSecretMissing = 4;
 }
 
-message ImageGenerationSignpost {
+message TensorAndWeight {
+  bytes tensor = 1;
+  float weight = 2;
+}
+
+message HintProto {
+  string hintType = 1;
+  repeated TensorAndWeight tensors = 2;
+}
+
+message ImageGenerationSignpostProto {
+  message TextEncoded {}
+  message ImageEncoded {}
   message Sampling {
     int32 step = 1;
   }
+  message ImageDecoded {}
+  message SecondPassImageEncoded {}
+  message SecondPassSampling {
+    int32 step = 1;
+  }
+  message SecondPassImageDecoded {}
+  message FaceRestored {}
+  message ImageUpscaled {}
+
   oneof signpost {
-    Sampling sampling = 2;
+    TextEncoded textEncoded = 1;
+    ImageEncoded imageEncoded = 2;
+    Sampling sampling = 3;
+    ImageDecoded imageDecoded = 4;
+    SecondPassImageEncoded secondPassImageEncoded = 5;
+    SecondPassSampling secondPassSampling = 6;
+    SecondPassImageDecoded secondPassImageDecoded = 7;
+    FaceRestored faceRestored = 8;
+    ImageUpscaled imageUpscaled = 9;
   }
 }
 
 message ImageGenerationRequest {
-  string prompt = 3;
-  string negativePrompt = 4;
-  bytes configuration = 5;
+  optional bytes image = 1;
   int32 scaleFactor = 2;
+  optional bytes mask = 3;
+  repeated HintProto hints = 4;
+  string prompt = 5;
+  string negativePrompt = 6;
+  bytes configuration = 7;
+  optional MetadataOverride override = 8;
+  optional string user = 9;
+  optional int32 device = 10;
+  repeated bytes contents = 11;
+}
+
+enum ChunkState {
+  LAST_CHUNK = 0;
+  MORE_CHUNKS = 1;
 }
 
 message ImageGenerationResponse {
   repeated bytes generatedImages = 1;
-  ImageGenerationSignpost currentSignpost = 3;
-  bytes previewImage = 4;
+  optional ImageGenerationSignpostProto currentSignpost = 2;
+  repeated ImageGenerationSignpostProto signposts = 3;
+  optional bytes previewImage = 4;
+  optional int32 scaleFactor = 5;
+  repeated string tags = 6;
+  optional int64 downloadSize = 7;
+  ChunkState chunkState = 8;
 }
 
 service ImageGenerationService {

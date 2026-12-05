@@ -56,6 +56,7 @@ chitchat/
 │   │   ├── lmstudio.ts     # LM Studio chat stream and model client
 │   │   ├── drawthings.ts   # Image API client (HTTP + gRPC router) and status client
 │   │   ├── drawthingsGrpc.ts # Draw Things gRPC and generic gRPC streaming client
+│   │   ├── drawthingsTensor.ts # fpzip WASM and float16 tensor-to-PNG decoder
 │   │   ├── promptBuilder.ts# Persona, context, and mode prompt assembly
 │   │   └── tokens.ts       # Token quota check and usage logging
 │   └── routes/
