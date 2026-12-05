@@ -54,7 +54,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `id` (TEXT PK): UUID or default slug (`default-lmstudio`, `default-drawthings`).
 - `name` (TEXT): Display label shown in Admin Panel and Chat selectors.
 - `kind` (TEXT): `chat` or `image`.
-- `provider_type` (TEXT): `lmstudio`, `generic_chat`, `drawthings`, or `generic_image`.
+- `provider_type` (TEXT): `lmstudio`, `generic_chat`, `drawthings`, `generic_image`, `drawthings_grpc`, or `generic_grpc`.
 - `base_url` (TEXT): Server base URL.
 - `endpoint_path` (TEXT): Request path (example: `/v1/chat/completions`, `/sdapi/v1/txt2img`).
 - `api_key` (TEXT): Bearer token or empty string.

@@ -582,21 +582,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   >
                     <option value="lmstudio">LM Studio (Chat)</option>
                     <option value="generic_chat">Generic Chat API (OpenAI / Custom)</option>
-                    <option value="drawthings">Draw Things (Image)</option>
-                    <option value="generic_image">Generic Image API (REST / DALL-E)</option>
+                    <option value="drawthings">Draw Things (HTTP)</option>
+                    <option value="drawthings_grpc">Draw Things (gRPC)</option>
+                    <option value="generic_image">Generic Image API (REST / HTTP)</option>
+                    <option value="generic_grpc">Generic Image API (gRPC)</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs text-[#8696a0] mb-1">Base URL</label>
+                  <label className="block text-xs text-[#8696a0] mb-1">Base URL / gRPC Target</label>
                   <input
-                    type="url"
+                    type="text"
                     required
                     value={form.base_url}
                     onChange={(e) => setForm({ ...form, base_url: e.target.value })}
-                    placeholder="http://localhost:1234"
+                    placeholder="http://localhost:1234 or grpc://localhost:7859"
                     className={inputCls}
                   />
                 </div>

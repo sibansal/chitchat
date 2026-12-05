@@ -77,7 +77,13 @@ export interface ChatMessage {
 }
 
 export type ApiConfigKind = 'chat' | 'image';
-export type ApiProviderType = 'lmstudio' | 'generic_chat' | 'drawthings' | 'generic_image';
+export type ApiProviderType =
+  | 'lmstudio'
+  | 'generic_chat'
+  | 'drawthings'
+  | 'generic_image'
+  | 'drawthings_grpc'
+  | 'generic_grpc';
 
 export interface AiApiConfig {
   id: string;

@@ -10,8 +10,10 @@ Only admins view or change API settings; regular users chat and request photos w
 Supported `provider_type` values:
 - `lmstudio`: LM Studio native and OpenAI-compatible chat API.
 - `generic_chat`: Any OpenAI-compatible or custom JSON chat REST endpoint.
-- `drawthings`: Draw Things `/sdapi/v1/txt2img` and `/sdapi/v1/progress` HTTP API.
+- `drawthings`: Draw Things `/sdapi/v1/txt2img` HTTP API.
+- `drawthings_grpc`: Draw Things gRPC streaming API (`ImageGenerationService.GenerateImage` and `Echo`) with real-time progress and preview frames.
 - `generic_image`: Any generic HTTP image API returning Base64 JSON, URL JSON, or raw `image/*` bytes.
+- `generic_grpc`: Any gRPC streaming image server implementing `GenericImageService.GenerateImage` with live progress and preview bytes.
 
 Every configuration supports:
 - `custom_headers_json`: Extra HTTP headers merged with `Authorization: Bearer <api_key>`.
@@ -30,7 +32,7 @@ Send `POST <base_url><endpoint_path>` (default `/v1/chat/completions`) with:
 - `normalizeMessagesForLlm` folds leading `assistant` opener turns into the `system` prompt and merges adjacent same-role turns so Mistral and Jinja templates see strict `user` / `assistant` alternation.
 - Both SSE streams (`text/event-stream`) and single JSON responses (`application/json`) are supported.
 
-## 3. Image APIs (`drawthings` and `generic_image`)
+## 3. Image APIs (`drawthings`, `drawthings_grpc`, `generic_image`, and `generic_grpc`)
 
 ### Check Server Status
 - Send `GET <base_url>/` with a 4-second timeout.
@@ -49,5 +51,6 @@ Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Thin
 
 ### Live Preview Progress Polling
 - During image generation, the frontend polls `GET /api/chats/image-progress`.
-- The backend queries `GET <base_url>/sdapi/v1/progress?skip_current_image=false`.
-- If the server returns `current_image` and `progress`, the UI renders a blurred live preview image that clears as progress rises.
+- For `drawthings_grpc` and `generic_grpc`, the backend reads real-time step progress and `previewImage` bytes from the active gRPC stream.
+- For HTTP configs, the backend queries `GET <base_url>/sdapi/v1/progress?skip_current_image=false`.
+- If `current_image` and `progress` return, `ImageLoadingCard.tsx` shows a blurred live preview with the progress bar pinned to the top of the image.

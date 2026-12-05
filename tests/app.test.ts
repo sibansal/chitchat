@@ -523,6 +523,34 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       false
     );
 
+    const grpcCfgRes = await request(app)
+      .post('/api/admin/configs')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Draw Things gRPC',
+        kind: 'image',
+        provider_type: 'drawthings_grpc',
+        base_url: 'grpc://localhost:7859',
+        steps: 20,
+        is_active: false,
+      });
+    expect(grpcCfgRes.status).toBe(201);
+    expect(grpcCfgRes.body.config.provider_type).toBe('drawthings_grpc');
+
+    const genericGrpcCfgRes = await request(app)
+      .post('/api/admin/configs')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Generic gRPC Image',
+        kind: 'image',
+        provider_type: 'generic_grpc',
+        base_url: 'localhost:7869',
+        steps: 20,
+        is_active: false,
+      });
+    expect(genericGrpcCfgRes.status).toBe(201);
+    expect(genericGrpcCfgRes.body.config.provider_type).toBe('generic_grpc');
+
     await db.close();
   });
 });

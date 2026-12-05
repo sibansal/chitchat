@@ -54,7 +54,8 @@ chitchat/
 │   │   ├── guardrails.ts   # Safety checks and playful gender deflection
 │   │   ├── memory.ts       # Auto fact extraction and older-turn recap
 │   │   ├── lmstudio.ts     # LM Studio chat stream and model client
-│   │   ├── drawthings.ts   # Draw Things txt2img and status client
+│   │   ├── drawthings.ts   # Image API client (HTTP + gRPC router) and status client
+│   │   ├── drawthingsGrpc.ts # Draw Things gRPC and generic gRPC streaming client
 │   │   ├── promptBuilder.ts# Persona, context, and mode prompt assembly
 │   │   └── tokens.ts       # Token quota check and usage logging
 │   └── routes/

@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AiApiConfig, ChatContextRecord, ChatMode, PersonaRecord } from '../types.js';
+import {
+  checkGrpcImageStatus,
+  generateGrpcImage,
+  getActiveGrpcProgress,
+} from './drawthingsGrpc.js';
 import { parsePinnedFacts } from './promptBuilder.js';
 import { buildApiHeaders, buildEndpointUrl, parseJsonObject } from '../utils/httpConfig.js';
 
@@ -32,6 +37,9 @@ export async function checkImageConfigStatus(apiConfig: AiApiConfig): Promise<{
   info?: unknown;
   error?: string;
 }> {
+  if (apiConfig.provider_type === 'drawthings_grpc' || apiConfig.provider_type === 'generic_grpc') {
+    return checkGrpcImageStatus(apiConfig);
+  }
   const baseUrl = normalizeBaseUrl(apiConfig.base_url);
   const headers = buildApiHeaders(apiConfig.api_key, apiConfig.custom_headers_json);
   try {
@@ -53,12 +61,25 @@ export async function checkImageConfigStatus(apiConfig: AiApiConfig): Promise<{
   }
 }
 
-/** Poll Draw Things or A1111-compatible /sdapi/v1/progress for real-time blurred preview. */
-export async function fetchImageGenerationProgress(apiConfig: AiApiConfig): Promise<{
+/** Poll Draw Things / A1111 HTTP progress or active gRPC stream progress for live preview. */
+export async function fetchImageGenerationProgress(
+  apiConfig: AiApiConfig,
+  userId?: string
+): Promise<{
   supported: boolean;
   progress: number;
   previewDataUrl: string | null;
 }> {
+  if (apiConfig.provider_type === 'drawthings_grpc' || apiConfig.provider_type === 'generic_grpc') {
+    const active = userId ? getActiveGrpcProgress(userId) : null;
+    return active
+      ? {
+          supported: true,
+          progress: active.progress,
+          previewDataUrl: active.previewDataUrl,
+        }
+      : { supported: true, progress: 0, previewDataUrl: null };
+  }
   const baseUrl = normalizeBaseUrl(apiConfig.base_url);
   const headers = buildApiHeaders(apiConfig.api_key, apiConfig.custom_headers_json);
   try {
@@ -140,12 +161,13 @@ export async function generateConfiguredImage(params: {
   persona?: PersonaRecord;
   chatContext?: ChatContextRecord;
   recentMessages?: Array<{ role: string; content: string }>;
+  userId?: string;
 }): Promise<{
   imageDataUrl: string;
   prompt: string;
   model: string;
 }> {
-  const { apiConfig, prompt, mode, persona, chatContext, recentMessages } = params;
+  const { apiConfig, prompt, mode, persona, chatContext, recentMessages, userId } = params;
   const defaultPath =
     apiConfig.provider_type === 'drawthings' ? '/sdapi/v1/txt2img' : '/v1/images/generations';
   const endpointUrl = buildEndpointUrl(
@@ -198,6 +220,16 @@ export async function generateConfiguredImage(params: {
     (mode === 'censored'
       ? 'blurry, low quality, deformed, watermark, nsfw, nude, explicit'
       : 'blurry, low quality, deformed, watermark');
+
+  if (apiConfig.provider_type === 'drawthings_grpc' || apiConfig.provider_type === 'generic_grpc') {
+    return generateGrpcImage({
+      apiConfig,
+      prompt: finalPrompt,
+      negativePrompt: finalNegative,
+      chatContext: contextSnippet,
+      userId,
+    });
+  }
 
   const body: Record<string, unknown> =
     apiConfig.provider_type === 'drawthings'

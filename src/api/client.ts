@@ -262,7 +262,13 @@ export const chatsApi = {
 export interface SaveApiConfigPayload {
   name: string;
   kind: 'chat' | 'image';
-  provider_type: 'lmstudio' | 'generic_chat' | 'drawthings' | 'generic_image';
+  provider_type:
+    | 'lmstudio'
+    | 'generic_chat'
+    | 'drawthings'
+    | 'generic_image'
+    | 'drawthings_grpc'
+    | 'generic_grpc';
   base_url: string;
   endpoint_path: string;
   api_key: string;

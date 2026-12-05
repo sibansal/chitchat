@@ -32,9 +32,9 @@ export const ImageLoadingCard: React.FC = () => {
           }
         }
       } catch {
-        // Keep compact animated ring when live preview is unavailable.
+        // Keep single compact ring when live preview is unavailable.
       }
-    }, 750);
+    }, 450);
 
     return () => {
       active = false;
@@ -50,7 +50,7 @@ export const ImageLoadingCard: React.FC = () => {
 
   if (previewUrl) {
     return (
-      <div className="w-52 sm:w-56 rounded-lg rounded-tl-none bg-[#202c33] p-1 shadow-sm relative wa-tail-in">
+      <div className="w-56 sm:w-64 rounded-lg rounded-tl-none bg-[#202c33] p-1 shadow-sm relative wa-tail-in">
         <div className="relative rounded-md overflow-hidden bg-[#111b21] aspect-[4/3]">
           <img
             src={previewUrl}
@@ -58,33 +58,17 @@ export const ImageLoadingCard: React.FC = () => {
             className="w-full h-full object-cover transition-all duration-300"
             style={{ filter: `blur(${blurPx}px)`, transform: 'scale(1.04)' }}
           />
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0b141a]/30">
-            <div className="relative w-11 h-11 rounded-full bg-[#0b141a]/80 flex items-center justify-center shadow">
-              <svg className="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
-                <circle
-                  cx="18"
-                  cy="18"
-                  r={radius}
-                  fill="none"
-                  stroke="#2a3942"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx="18"
-                  cy="18"
-                  r={radius}
-                  fill="none"
-                  stroke="#00a884"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={dashOffset}
-                  className="transition-all duration-300"
-                />
-              </svg>
-              <span className="absolute text-[10px] font-mono font-semibold text-[#e9edef]">
-                {progress}%
-              </span>
+          {/* Progress bar pinned to top of live blurred preview */}
+          <div className="absolute inset-x-0 top-0 p-2 bg-gradient-to-b from-[#0b141a]/90 via-[#0b141a]/65 to-transparent">
+            <div className="flex items-center justify-between text-[11px] text-[#e9edef] mb-1">
+              <span className="font-medium">Sending photo...</span>
+              <span className="font-mono text-[10px] text-[#aebac1]">{progress}%</span>
+            </div>
+            <div className="h-1 w-full bg-[#2a3942] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#00a884] rounded-full transition-all duration-300"
+                style={{ width: `${progress}%` }}
+              />
             </div>
           </div>
         </div>

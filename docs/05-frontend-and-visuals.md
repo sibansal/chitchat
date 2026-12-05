@@ -47,6 +47,6 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
 ## 2. Compact Image Loading Card (`ImageLoadingCard.tsx`)
 
 While waiting for a photo, the chat stream shows a compact WhatsApp-style incoming bubble (`ImageLoadingCard`):
-1. Polls `GET /api/chats/image-progress` every `750ms`.
-2. If the backend returns a `previewDataUrl`, shows a compact blurred live preview with a single centered circular progress ring (`%`) synced to Image API progress.
+1. Polls `GET /api/chats/image-progress` every `450ms`.
+2. If the backend returns a `previewDataUrl` (from gRPC streaming or HTTP progress), shows a blurred live preview with the progress bar and percentage pinned to the top of the image.
 3. If live preview is not supported or not ready, shows a minimal compact WhatsApp bubble (`#202c33`, `#00a884`) with a single circular progress ring synced to `GET /api/chats/image-progress`, `Sending photo...`, percentage, and thin progress track, with no exposed prompt.

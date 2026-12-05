@@ -67,11 +67,11 @@ export function createChatsRouter(db: DbClient): Router {
   const router = Router();
   const { requireAuth } = createAuthMiddleware(db);
 
-  // Poll real-time progress and blurred preview image when Draw Things / A1111 supports it.
-  router.get('/image-progress', requireAuth, async (_req, res) => {
+  // Poll real-time progress and blurred preview image when gRPC or HTTP progress is available.
+  router.get('/image-progress', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const apiConfig = await resolveApiConfig(db, 'image');
-      const progress = await fetchImageGenerationProgress(apiConfig);
+      const progress = await fetchImageGenerationProgress(apiConfig, req.user?.id);
       res.json(progress);
     } catch {
       res.json({ supported: false, progress: 0, previewDataUrl: null });
@@ -605,6 +605,7 @@ export function createChatsRouter(db: DbClient): Router {
         persona,
         chatContext: contextRow,
         recentMessages: cleanRecent,
+        userId: user.id,
       });
 
       // Ask active Chat API to write a natural contextual reply accompanying the photo (never "Here you go!").

@@ -51,8 +51,15 @@ const jsonObjectString = z
 const apiConfigSchema = z.object({
   name: z.string().trim().min(1).max(80),
   kind: z.enum(['chat', 'image']),
-  provider_type: z.enum(['lmstudio', 'generic_chat', 'drawthings', 'generic_image']),
-  base_url: z.string().trim().url(),
+  provider_type: z.enum([
+    'lmstudio',
+    'generic_chat',
+    'drawthings',
+    'generic_image',
+    'drawthings_grpc',
+    'generic_grpc',
+  ]),
+  base_url: z.string().trim().min(3).max(250),
   endpoint_path: z.string().trim().max(250).default(''),
   api_key: z.string().max(500).default(''),
   model: z.string().trim().max(200).default(''),

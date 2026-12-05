@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+message EchoRequest {
+  string name = 1;
+}
+
+message EchoReply {
+  string message = 1;
+}
+
+message ImageGenerationSignpost {
+  message Sampling {
+    int32 step = 1;
+  }
+  oneof signpost {
+    Sampling sampling = 2;
+  }
+}
+
+message ImageGenerationRequest {
+  string prompt = 3;
+  string negativePrompt = 4;
+  bytes configuration = 5;
+  int32 scaleFactor = 2;
+}
+
+message ImageGenerationResponse {
+  repeated bytes generatedImages = 1;
+  ImageGenerationSignpost currentSignpost = 3;
+  bytes previewImage = 4;
+}
+
+service ImageGenerationService {
+  rpc Echo(EchoRequest) returns (EchoReply);
+  rpc GenerateImage(ImageGenerationRequest) returns (stream ImageGenerationResponse);
+}
+
+message GenericImageRequest {
+  string prompt = 1;
+  string negative_prompt = 2;
+  int32 width = 3;
+  int32 height = 4;
+  int32 steps = 5;
+  double cfg_scale = 6;
+  string model = 7;
+  string chat_context = 8;
+}
+
+message GenericImageResponse {
+  double progress = 1;
+  bytes preview_image = 2;
+  bytes image = 3;
+  string error = 4;
+}
+
+service GenericImageService {
+  rpc GenerateImage(GenericImageRequest) returns (stream GenericImageResponse);
+}
