@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Cpu,
   KeyRound,
+  Menu,
   Plus,
   RefreshCw,
   Save,
@@ -17,9 +18,10 @@ import type { AiSettings, ApiTokenItem, ChatMode, Gender, LmStudioModel, Persona
 
 interface AdminPanelProps {
   onBackToChat: () => void;
+  onOpenMobileMenu: () => void;
 }
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobileMenu }) => {
   const [tab, setTab] = useState<'apis' | 'tokens' | 'users'>('apis');
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [users, setUsers] = useState<User[]>([]);
@@ -41,7 +43,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat }) => {
   const [guardPrompt, setGuardPrompt] = useState('Let us do uncensored spicy chat');
   const [guardMode, setGuardMode] = useState<ChatMode>('censored');
   const [guardGender, setGuardGender] = useState<Gender>('man');
-  const [guardPersonaId, setGuardPersonaId] = useState('maya-lin');
+  const [guardPersonaId, setGuardPersonaId] = useState('aanya-sharma');
   const [guardResult, setGuardResult] = useState<string | null>(null);
 
   async function loadAll() {
@@ -154,24 +156,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat }) => {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-950 overflow-hidden">
-      <header className="px-6 py-4 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-bold text-white">Admin Panel</h1>
-          <p className="text-xs text-slate-400">
-            Manage LM Studio, Draw Things, user token quotas, API keys, and guardrails
-          </p>
+    <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950 overflow-hidden">
+      <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            className="p-2 rounded-xl bg-slate-800/80 text-slate-200 md:hidden shrink-0"
+            aria-label="Open menu"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-bold text-white truncate">Admin Panel</h1>
+            <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+              Manage LM Studio, Draw Things, user tokens, and guardrails
+            </p>
+          </div>
         </div>
         <button
           type="button"
           onClick={onBackToChat}
-          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white"
+          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white shrink-0"
         >
-          Back to Chat
+          Back
         </button>
       </header>
 
-      <div className="px-6 pt-3 border-b border-slate-800 bg-slate-900/40 flex gap-2">
+      <div className="px-4 sm:px-6 pt-2 border-b border-slate-800 bg-slate-900/40 flex gap-2 overflow-x-auto whitespace-nowrap">
         {[
           { id: 'apis', label: 'AI API Management', icon: Cpu },
           { id: 'tokens', label: 'Token & Key Management', icon: KeyRound },

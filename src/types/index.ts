@@ -24,6 +24,7 @@ export interface Persona {
   tagline: string;
   bio: string;
   avatar_emoji: string;
+  avatar_url?: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'non_binary';
   target_user_genders: string[];
@@ -42,6 +43,7 @@ export interface ChatSummary {
   updated_at: string;
   persona_name: string;
   persona_avatar: string;
+  persona_avatar_url?: string;
   persona_color: string;
   persona_tagline: string;
   last_message: string | null;

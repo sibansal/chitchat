@@ -118,6 +118,8 @@ export async function streamLmStudioChat(params: {
       messages,
       temperature: settings.lm_temperature,
       max_tokens: settings.lm_max_tokens,
+      presence_penalty: 0.45,
+      frequency_penalty: 0.35,
       stream: true,
       stream_options: { include_usage: true },
     }),

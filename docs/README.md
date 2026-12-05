@@ -8,7 +8,7 @@ All documents in this folder follow the **ASD-STE100** (Simplified Technical Eng
 1. [terminology.md](./terminology.md) - Approved technical nouns, technical verbs, and word rules.
 2. [00-project-plan.md](./00-project-plan.md) - Project plan, feature requirements, and task checklist.
 3. [01-architecture.md](./01-architecture.md) - System architecture, folder layout, and request flow.
-4. [02-database-schema.md](./02-database-schema.md) - SQLite tables, columns, and relations.
+4. [02-database-schema.md](./02-database-schema.md) - PostgreSQL tables, columns, and seed scripts.
 5. [03-api-integrations.md](./03-api-integrations.md) - LM Studio API and Draw Things API specifications.
 6. [04-guardrails-and-personas.md](./04-guardrails-and-personas.md) - Guardrail rules, gender-based playful replies, and persona catalog.
 7. [05-frontend-and-visuals.md](./05-frontend-and-visuals.md) - Frontend screens, interactive image load visuals, and Admin Panel.

@@ -51,6 +51,7 @@ chitchat/
 │   │   └── auth.ts         # JWT cookie/header auth and admin role check
 │   ├── services/
 │   │   ├── guardrails.ts   # Safety checks and playful gender deflection
+│   │   ├── memory.ts       # Auto fact extraction and older-turn recap
 │   │   ├── lmstudio.ts     # LM Studio chat stream and model client
 │   │   ├── drawthings.ts   # Draw Things txt2img and status client
 │   │   ├── promptBuilder.ts# Persona, context, and mode prompt assembly
@@ -60,6 +61,8 @@ chitchat/
 │       ├── personas.ts     # Gender-filtered and random persona endpoints
 │       ├── chats.ts        # Chat threads, context binder, messages, and images
 │       └── admin.ts        # AI API config, token quotas, API keys, and users
+├── public/
+│   └── avatars/            # AI-generated Indian persona portrait photos
 ├── src/
 │   ├── main.tsx            # React mount entry
 │   ├── App.tsx             # Root router and auth state
@@ -67,6 +70,7 @@ chitchat/
 │   ├── types/              # Shared TypeScript interfaces
 │   └── components/
 │       ├── AuthView.tsx            # Sign in and sign up with gender picker
+│       ├── PersonaAvatar.tsx       # Portrait photo with emoji fallback badge
 │       ├── PersonaPicker.tsx       # Gender-matched persona grid and randomizer
 │       ├── ChatSidebar.tsx         # Thread list, mode badges, and token meter
 │       ├── ChatWindow.tsx          # Streaming chat messages and image triggers
@@ -83,9 +87,9 @@ chitchat/
 3. The guardrail service inspects the message text and chat mode (`censored` or `private`).
 4. If the message violates hard safety rules, the server blocks it and returns a refusal.
 5. If the chat is `censored` and the message asks for uncensored content, the server returns a playful reply tailored to user gender.
-6. If the message passes, the prompt builder combines persona rules, mode rules, and bound chat context.
+6. If the message passes, the memory service extracts user facts and the prompt builder prepares context and older-turn recap.
 7. The LM Studio service streams completions to the browser over SSE.
-8. When the stream stops, the token service records prompt and completion tokens in SQLite.
+8. When the stream stops, the token service records prompt and completion tokens in PostgreSQL.
 
 ## 4. Image Request Lifecycle
 

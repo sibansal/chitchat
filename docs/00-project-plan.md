@@ -31,7 +31,7 @@ This document records the project plan, scope, and implementation status.
 | Phase | Scope | Target Files | Status |
 | :--- | :--- | :--- | :--- |
 | Phase 1 | Write plan and ASD-STE100 reference docs | `docs/*.md` | Done |
-| Phase 2 | Set up Node project, SQLite schema, auth, and seed data | `package.json`, `server/db/*`, `server/middleware/*` | Done |
+| Phase 2 | Set up Node project, PostgreSQL schema, auth, and seed data | `package.json`, `server/db/*`, `server/middleware/*` | Done |
 | Phase 3 | Build LM Studio client, Draw Things client, guardrails, personas, contexts, and admin routes | `server/services/*`, `server/routes/*` | Done |
 | Phase 4 | Build React UI, Interactive Loader canvas, Context Binder, and Admin Panel | `src/*` | Done |
 | Phase 5 | Write and run automated tests and production build check | `tests/*` | Done |
@@ -48,5 +48,6 @@ This document records the project plan, scope, and implementation status.
 - [x] Uncensored request inside `censored` chat triggers a playful, gender-tailored response.
 - [x] Private chat mode permits mature creative chat inside hard safety limits.
 - [x] Admin panel updates LM Studio / Draw Things settings, tests endpoints, and manages user tokens.
-- [x] All 6 Vitest tests pass and Vite production build succeeds.
+- [x] All 9 Vitest tests pass and Vite + TypeScript production build succeeds.
 - [x] Docker Compose builds and deploys `postgres`, `db-seed`, and `app` containers locally.
+- [x] India-based personas show AI portrait photos and auto-remember facts in mobile-first UI.

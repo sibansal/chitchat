@@ -45,6 +45,7 @@ export interface PersonaRecord {
   tagline: string;
   bio: string;
   avatar_emoji: string;
+  avatar_url: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'non_binary';
   target_user_genders: string;

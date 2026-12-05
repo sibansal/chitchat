@@ -82,4 +82,5 @@ Change default passwords after first login in production.
 | `JWT_SECRET` | Dev fallback secret | Secret key for signing session tokens. |
 | `DATABASE_URL` | `postgres://chitchat:chitchat@localhost:5432/chitchat` | PostgreSQL connection URL. |
 | `LM_STUDIO_URL` | `http://localhost:1234` | Initial LM Studio base URL (`host.docker.internal` in Docker). |
+| `LM_STUDIO_API_KEY` | Empty string | Initial bearer token for authenticated LM Studio servers. |
 | `DRAW_THINGS_URL` | `http://localhost:7860` | Initial Draw Things base URL (`host.docker.internal` in Docker). |

@@ -45,14 +45,14 @@ The persona picker uses this gender in two ways:
 2. **All Personas Toggle**: Lets the user view the full roster at any time.
 3. **Random Pick Button**: Selects one random persona from the active filtered list and starts a chat.
 
-## 4. Seeded AI Personas
+## 4. Seeded AI Personas (India-Based with Portrait Photos)
 
-The database seeds 8 distinct human-like personas across genders and styles:
-1. **Maya Lin** (`woman`) — Late-night coffee barista, warm, witty, observant storyteller.
-2. **Liam Vance** (`man`) — Indie game sound designer, dry humor, thoughtful, music nerd.
-3. **Elena Rostova** (`woman`) — Botanical illustrator in Lisbon, poetic, curious, playful.
-4. **Marcus Sterling** (`man`) — Street food photographer, charming, confident, spontaneous.
-5. **Soren Vale** (`non_binary`) — Midnight radio host, calm, philosophical, quick-witted.
-6. **Zoe Park** (`woman`) — Vintage bookstore owner, sarcastic in a sweet way, movie buff.
-7. **Noah Kael** (`man`) — Mountain trail guide, grounded, teasing, warm listener.
-8. **Ari Mercer** (`non_binary`) — Synth artist and retro coder, energetic, imaginative, playful.
+The database seeds 8 India-based human-style personas (4 women and 4 men) with AI portrait photos in `public/avatars/`:
+1. **Aanya Sharma** (`woman`) — Bandra cafe baker in Mumbai, warm, teasing, adrak chai fan.
+2. **Rohan Kulkarni** (`man`) — Indiranagar sound producer in Bengaluru, dry wit, filter coffee nerd.
+3. **Meera Iyer** (`woman`) — Fort Kochi sketch artist, poetic, curious, monsoon rain lover.
+4. **Kabir Malhotra** (`man`) — Hauz Khas street photographer in Delhi, charming, midnight foodie.
+5. **Diya Kapoor** (`woman`) — Jaipur bookshop and pottery studio owner, sharp, film buff.
+6. **Arjun Nair** (`man`) — Anjuna surf coach and guitarist in Goa, laid-back, steady listener.
+7. **Zara Khan** (`woman`) — Pune midnight radio host, velvet calm, candid, poetry fan.
+8. **Vivaan Joshi** (`man`) — Hyderabad synth tinkerer, energetic, playful, biryani snob.

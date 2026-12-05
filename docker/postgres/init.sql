@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS personalities (
   tagline TEXT NOT NULL,
   bio TEXT NOT NULL,
   avatar_emoji TEXT NOT NULL,
+  avatar_url TEXT NOT NULL DEFAULT '',
   accent_color TEXT NOT NULL,
   persona_gender TEXT NOT NULL,
   target_user_genders TEXT NOT NULL,

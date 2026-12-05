@@ -7,6 +7,7 @@ import { createAuthMiddleware, type AuthenticatedRequest } from '../middleware/a
 import { generateDrawThingsImage } from '../services/drawthings.js';
 import { evaluateGuardrail } from '../services/guardrails.js';
 import { streamLmStudioChat } from '../services/lmstudio.js';
+import { buildOlderTurnsRecap, rememberFactsFromMessage } from '../services/memory.js';
 import { buildSystemPrompt, normalizeMessagesForLlm, parsePinnedFacts } from '../services/promptBuilder.js';
 import { hasChatQuota, hasImageQuota, recordChatUsage, recordImageUsage } from '../services/tokens.js';
 import type { MessageRecord } from '../types.js';
@@ -68,6 +69,7 @@ export function createChatsRouter(db: DbClient): Router {
         c.*,
         p.name AS persona_name,
         p.avatar_emoji AS persona_avatar,
+        p.avatar_url AS persona_avatar_url,
         p.accent_color AS persona_color,
         p.tagline AS persona_tagline,
         (SELECT content FROM messages m WHERE m.chat_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message
@@ -160,6 +162,7 @@ export function createChatsRouter(db: DbClient): Router {
         tagline: persona.tagline,
         bio: persona.bio,
         avatar_emoji: persona.avatar_emoji,
+        avatar_url: persona.avatar_url,
         accent_color: persona.accent_color,
         persona_gender: persona.persona_gender,
         traits: JSON.parse(persona.traits_json),
@@ -339,8 +342,21 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
+    await rememberFactsFromMessage(db, chat.id, parsed.data.content);
+
     const settings = await getAiSettings(db);
     const contextRow = await getChatContext(db, chat.id);
+
+    const allRecent = await db.query<{ role: 'user' | 'assistant' | 'system'; content: string }>(
+      'SELECT role, content FROM messages WHERE chat_id = $1 ORDER BY created_at DESC LIMIT 40',
+      [chat.id]
+    );
+    allRecent.reverse();
+
+    const splitIndex = Math.max(0, allRecent.length - 24);
+    const olderTurns = allRecent.slice(0, splitIndex);
+    const recentTurns = allRecent.slice(splitIndex);
+    const olderRecap = buildOlderTurnsRecap(olderTurns);
 
     const systemPrompt = buildSystemPrompt({
       persona,
@@ -348,15 +364,10 @@ export function createChatsRouter(db: DbClient): Router {
       userDisplayName: user.display_name,
       userGender: user.gender,
       context: contextRow,
+      olderRecap,
     });
 
-    const history = await db.query<{ role: 'user' | 'assistant' | 'system'; content: string }>(
-      'SELECT role, content FROM messages WHERE chat_id = $1 ORDER BY created_at DESC LIMIT 24',
-      [chat.id]
-    );
-    history.reverse();
-
-    const llmMessages = normalizeMessagesForLlm(systemPrompt, history);
+    const llmMessages = normalizeMessagesForLlm(systemPrompt, recentTurns);
 
     const assistantMsgId = randomUUID();
     writeSseEvent(res, 'start', { userMessageId: userMsgId, assistantMessageId: assistantMsgId });

@@ -24,12 +24,15 @@ Send `POST <base_url>/v1/chat/completions` with JSON body:
   ],
   "temperature": 0.85,
   "max_tokens": 600,
+  "presence_penalty": 0.45,
+  "frequency_penalty": 0.35,
   "stream": true,
   "stream_options": { "include_usage": true }
 }
 ```
 
-- Before sending to LM Studio, `normalizeMessagesForLlm` folds leading `assistant` opener turns into the `system` prompt and merges adjacent same-role turns so Mistral and Jinja templates see strict `user` / `assistant` alternation.
+- Before sending to LM Studio, `rememberFactsFromMessage` extracts personal user facts into `chat_contexts`, and `buildOlderTurnsRecap` summarizes turns older than the 24-message window.
+- `normalizeMessagesForLlm` folds leading `assistant` opener turns into the `system` prompt and merges adjacent same-role turns so Mistral and Jinja templates see strict `user` / `assistant` alternation.
 - The backend parses `data: {...}` SSE chunks from LM Studio.
 - Each delta token forwards immediately to the frontend over SSE.
 - If LM Studio does not return `usage`, the backend estimates tokens from character length (`ceil(chars / 4)`).

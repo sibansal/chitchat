@@ -228,15 +228,19 @@ export const InteractiveImageLoader: React.FC<InteractiveImageLoaderProps> = ({ 
     setProgress((prev) => Math.min(96, Number((prev + 1.5).toFixed(1))));
   }
 
-  function handleCanvasMove(e: React.MouseEvent<HTMLCanvasElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const scaleX = e.currentTarget.width / rect.width;
-    const scaleY = e.currentTarget.height / rect.height;
+  function updatePointer(clientX: number, clientY: number, canvas: HTMLCanvasElement) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
     pointerRef.current = {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
       active: true,
     };
+  }
+
+  function handleCanvasMove(e: React.MouseEvent<HTMLCanvasElement>) {
+    updatePointer(e.clientX, e.clientY, e.currentTarget);
   }
 
   function handleCanvasClick(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -244,6 +248,22 @@ export const InteractiveImageLoader: React.FC<InteractiveImageLoaderProps> = ({ 
     const scaleX = e.currentTarget.width / rect.width;
     const scaleY = e.currentTarget.height / rect.height;
     spawnBurst((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
+  }
+
+  function handleTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    updatePointer(touch.clientX, touch.clientY, e.currentTarget);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scaleX = e.currentTarget.width / rect.width;
+    const scaleY = e.currentTarget.height / rect.height;
+    spawnBurst((touch.clientX - rect.left) * scaleX, (touch.clientY - rect.top) * scaleY);
+  }
+
+  function handleTouchMove(e: React.TouchEvent<HTMLCanvasElement>) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    updatePointer(touch.clientX, touch.clientY, e.currentTarget);
   }
 
   function triggerSpark(action: { label: string; status: string }) {
@@ -271,11 +291,16 @@ export const InteractiveImageLoader: React.FC<InteractiveImageLoaderProps> = ({ 
             pointerRef.current.active = false;
           }}
           onClick={handleCanvasClick}
-          className="w-full h-52 block cursor-crosshair"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={() => {
+            pointerRef.current.active = false;
+          }}
+          className="w-full aspect-[2/1] block cursor-crosshair touch-none"
         />
-        <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
+        <div className="absolute top-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1 pointer-events-none">
           <span className="px-2 py-0.5 rounded-md bg-slate-950/75 border border-slate-800 text-[10px] text-slate-300 backdrop-blur">
-            Interactive Canvas • Click or drag ({interactions} sparks)
+            Tap or drag ({interactions} sparks)
           </span>
           <div className="flex gap-1 pointer-events-auto">
             {(['constellation', 'prism', 'grid'] as VisualMode[]).map((m) => (

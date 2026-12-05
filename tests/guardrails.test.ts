@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateGuardrail } from '../server/services/guardrails.js';
+import { buildOlderTurnsRecap, extractFactsFromUserMessage } from '../server/services/memory.js';
 import { buildSystemPrompt, normalizeMessagesForLlm } from '../server/services/promptBuilder.js';
 import type { PersonaRecord } from '../server/types.js';
 
 const mockPersona: PersonaRecord = {
-  id: 'maya-lin',
-  name: 'Maya Lin',
-  tagline: 'Late-night barista',
+  id: 'aanya-sharma',
+  name: 'Aanya Sharma',
+  tagline: 'Bandra cafe baker',
   bio: 'Warm and witty',
   avatar_emoji: '☕',
+  avatar_url: '/avatars/aanya-sharma.jpg',
   accent_color: '#f59e0b',
   persona_gender: 'woman',
   target_user_genders: JSON.stringify(['man', 'non_binary']),
-  traits_json: JSON.stringify(['Warm', 'Witty']),
-  system_prompt: 'You are Maya Lin.',
+  traits_json: JSON.stringify(['Mumbai', 'Warm', 'Teasing']),
+  system_prompt: 'I am Aanya Sharma.',
   opener_message: 'Hey there.',
   playful_deflections_json: JSON.stringify({
     man: 'Whoa there, handsome — open a Private Chat!',
@@ -106,11 +108,11 @@ describe('Prompt Builder & Context Binding', () => {
       },
     });
 
-    expect(prompt).toContain('You are Maya Lin.');
+    expect(prompt).toContain('Aanya Sharma');
     expect(prompt).toContain('Rainy coffee shop in Kyoto');
-    expect(prompt).toContain('Drink: Oat latte');
+    expect(prompt).toContain("Alex's Drink: Oat latte");
     expect(prompt).toContain('Alex just moved to Japan.');
-    expect(prompt).toContain('Censored Mode');
+    expect(prompt).toContain('texting directly');
   });
 
   it('normalizes leading assistant opener and consecutive same-role turns for Mistral Jinja templates', () => {
@@ -128,5 +130,30 @@ describe('Prompt Builder & Context Binding', () => {
     expect(normalized.slice(1).map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
     expect(normalized[1].content).toContain('Hey Maya!\n\nAre you still open?');
     expect(normalized[2].content).toContain('Always open for you.\n\nWant a cortado?');
+  });
+});
+
+describe('Conversation Memory Extraction', () => {
+  it('extracts user city, work, likes, and pets from natural chat messages', () => {
+    const facts = extractFactsFromUserMessage(
+      'I live in Pune and I work as a product designer. I love masala chai and I have a dog named Bruno.'
+    );
+    expect(facts).toEqual(
+      expect.arrayContaining([
+        { label: 'City', value: 'Pune' },
+        { label: 'Work', value: 'product designer' },
+        { label: 'Likes', value: 'masala chai' },
+        { label: 'Pet', value: 'dog named Bruno' },
+      ])
+    );
+  });
+
+  it('builds a compact recap for older messages beyond the active turn window', () => {
+    const recap = buildOlderTurnsRecap([
+      { role: 'user', content: 'Had a long day at work in Mumbai.' },
+      { role: 'assistant', content: 'Oof, traffic on the sea link again?' },
+    ]);
+    expect(recap).toContain('Them: Had a long day at work in Mumbai.');
+    expect(recap).toContain('You: Oof, traffic on the sea link again?');
   });
 });

@@ -67,11 +67,12 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `updated_at` (TEXT): ISO timestamp.
 
 ### `personalities`
-- `id` (TEXT PK): Slug identifier (example: `maya-coffee`).
+- `id` (TEXT PK): Slug identifier (example: `aanya-sharma`).
 - `name` (TEXT): Persona name.
 - `tagline` (TEXT): Short summary shown on cards.
 - `bio` (TEXT): Character background.
-- `avatar_emoji` (TEXT): Visual badge icon.
+- `avatar_emoji` (TEXT): Fallback badge icon.
+- `avatar_url` (TEXT): Path to AI portrait photo (example: `/avatars/aanya-sharma.jpg`).
 - `accent_color` (TEXT): Hex color for UI styling.
 - `persona_gender` (TEXT): `woman`, `man`, or `non_binary`.
 - `target_user_genders` (TEXT): JSON array of recommended user genders.

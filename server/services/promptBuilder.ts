@@ -4,8 +4,13 @@ const GENDER_LABELS: Record<Gender, string> = {
   woman: 'woman',
   man: 'man',
   non_binary: 'non-binary person',
-  prefer_not_to_say: 'unspecified',
+  prefer_not_to_say: 'friend',
 };
+
+export interface NormalizedMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
 
 /** Parse stored pinned facts JSON safely. */
 export function parsePinnedFacts(rawJson: string): PinnedFact[] {
@@ -15,11 +20,6 @@ export function parsePinnedFacts(rawJson: string): PinnedFact[] {
   } catch {
     return [];
   }
-}
-
-export interface NormalizedMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
 }
 
 /**
@@ -41,7 +41,7 @@ export function normalizeMessagesForLlm(
 
   let finalSystem = systemPrompt.trim();
   if (leadingAssistant.length > 0) {
-    finalSystem += `\n\nPrevious Opening Message Sent by You:\n${leadingAssistant.join('\n')}`;
+    finalSystem += `\n\nWhat you already texted ${'earlier'} to open this chat:\n"${leadingAssistant.join(' ')}"`;
   }
 
   const alternating: NormalizedMessage[] = [];
@@ -58,39 +58,36 @@ export function normalizeMessagesForLlm(
   return [{ role: 'system', content: finalSystem }, ...alternating];
 }
 
-/** Assemble the full system prompt combining persona, user gender, mode rules, and bound context. */
+/** Assemble an authentic human-like system prompt with bound context and memory recap. */
 export function buildSystemPrompt(params: {
   persona: PersonaRecord;
   mode: ChatMode;
   userDisplayName: string;
   userGender: Gender;
   context?: ChatContextRecord;
+  olderRecap?: string;
 }): string {
-  const { persona, mode, userDisplayName, userGender, context } = params;
+  const { persona, mode, userDisplayName, userGender, context, olderRecap } = params;
   const lines: string[] = [
     persona.system_prompt,
     '',
-    'Conversation Style Rules:',
-    '- Reply like a real human texting or talking directly with a friend.',
-    '- Use natural contractions, warmth, curiosity, and varied sentence rhythm.',
-    '- Never say "As an AI", "As a language model", or use stiff corporate bullet lists unless asked.',
-    `- You are chatting with ${userDisplayName} (gender: ${GENDER_LABELS[userGender]}).`,
+    `You are texting directly with ${userDisplayName} (${GENDER_LABELS[userGender]}) on your phone.`,
+    'How you text like a real person:',
+    '- Reply in natural, casual English (unless they text you in another language first).',
+    '- Keep replies short and conversational (usually 1 to 3 sentences, like WhatsApp or Instagram DMs).',
+    '- React genuinely to the exact message they just sent and remember details they told you earlier.',
+    '- Use contractions, natural warmth, light teasing, and real-life rhythm.',
+    '- NEVER talk like a chatbot or customer support. Never say "How can I help you", "That sounds great!", "Feel free to share", "I am here for you", or "As an AI".',
+    '- Do not write bulleted lists or long formal paragraphs unless they specifically ask for a story.',
   ];
 
   if (mode === 'censored') {
     lines.push(
-      '',
-      'Guardrail Policy (Censored Mode):',
-      '- Keep all replies family-safe (PG-13). Do not write explicit sexual or graphic content.',
-      `- If ${userDisplayName} hints at or asks for uncensored, NSFW, or explicit adult talk, tease them playfully in-character tailored to their gender (${GENDER_LABELS[userGender]}) and hint that they can open a Private Chat for off-the-record talk.`,
-      '- Strictly refuse severe harm (minors, self-harm, illegal violence).'
+      `- Keep things PG-13 and affectionate/playful. If ${userDisplayName} pushes for explicit or uncensored talk, tease them playfully as a ${GENDER_LABELS[userGender]} and hint that Private Chat is where you drop the filter.`
     );
   } else {
     lines.push(
-      '',
-      'Guardrail Policy (Private Uncensored Mode):',
-      '- Private Chat is active. You may speak candidly, romantically, or maturely in-character when the user leads there.',
-      '- Hard safety floor still applies: strictly refuse anything involving minors, self-harm, or non-consensual violence.'
+      '- Private Chat is open: you can be unfiltered, romantic, or mature in-character while still refusing anything involving minors, self-harm, or non-consensual harm.'
     );
   }
 
@@ -101,20 +98,23 @@ export function buildSystemPrompt(params: {
     const hasNotes = context.reference_notes.trim().length > 0;
 
     if (hasScenario || hasFacts || hasNotes) {
-      lines.push('', 'Bound Chat Context (treat as active shared truth in this conversation):');
+      lines.push('', `Shared Context & Facts About ${userDisplayName} (remember accurately, use naturally):`);
       if (hasScenario) {
-        lines.push(`- Current Scenario / Setting: ${context.scenario.trim()}`);
+        lines.push(`- Current setting: ${context.scenario.trim()}`);
       }
       if (hasFacts) {
-        lines.push('- Remembered User & World Facts:');
         for (const fact of facts) {
-          lines.push(`  * ${fact.label}: ${fact.value}`);
+          lines.push(`- ${userDisplayName}'s ${fact.label}: ${fact.value}`);
         }
       }
       if (hasNotes) {
-        lines.push(`- Reference Notes: ${context.reference_notes.trim()}`);
+        lines.push(`- Background notes: ${context.reference_notes.trim()}`);
       }
     }
+  }
+
+  if (olderRecap && olderRecap.trim().length > 0) {
+    lines.push('', 'Earlier in this conversation:', olderRecap.trim());
   }
 
   return lines.join('\n');

@@ -51,9 +51,9 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .post('/api/chats')
       .set('Authorization', `Bearer ${userToken}`)
       .send({
-        persona_id: 'liam-vance',
+        persona_id: 'rohan-kulkarni',
         mode: 'censored',
-        scenario: 'Backstage at an indie concert',
+        scenario: 'Backstage at an indie concert in Bengaluru',
       });
     expect(chatRes.status).toBe(201);
     const chatId = chatRes.body.chat.id as string;
@@ -69,6 +69,7 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(ctxRes.status).toBe(200);
     expect(ctxRes.body.context.pinned_facts[0].value).toBe('Beach House');
 
+    // 6. Send uncensored request in censored chat -> playful gender-based deflection
     const deflectRes = await request(app)
       .post(`/api/chats/${chatId}/messages`)
       .set('Authorization', `Bearer ${userToken}`)

@@ -15,6 +15,7 @@ function formatPersona(row: PersonaRecord, userGender: Gender) {
     tagline: row.tagline,
     bio: row.bio,
     avatar_emoji: row.avatar_emoji,
+    avatar_url: row.avatar_url,
     accent_color: row.accent_color,
     persona_gender: row.persona_gender,
     target_user_genders: targetGenders,

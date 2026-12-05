@@ -65,6 +65,7 @@ export const POSTGRES_SCHEMA_SQL = `
     tagline TEXT NOT NULL,
     bio TEXT NOT NULL,
     avatar_emoji TEXT NOT NULL,
+    avatar_url TEXT NOT NULL DEFAULT '',
     accent_color TEXT NOT NULL,
     persona_gender TEXT NOT NULL,
     target_user_genders TEXT NOT NULL,
@@ -153,7 +154,8 @@ export function createPostgresDb(connectionString: string): DbClient {
   return wrapPool(pool);
 }
 
-/** Create PostgreSQL tables if missing. */
+/** Create PostgreSQL tables if missing and apply safe additive column upgrades. */
 export async function ensureSchema(db: DbClient): Promise<void> {
   await db.exec(POSTGRES_SCHEMA_SQL);
+  await db.exec("ALTER TABLE personalities ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';");
 }

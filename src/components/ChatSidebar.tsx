@@ -7,14 +7,18 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { ChatSummary, Gender, User } from '../types';
+import { PersonaAvatar } from './PersonaAvatar';
 
 interface ChatSidebarProps {
   user: User;
   chats: ChatSummary[];
   activeChatId: string | null;
   activeView: 'chat' | 'admin';
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
   onSelectChat: (chatId: string) => void;
   onNewChat: () => void;
   onDeleteChat: (chatId: string) => void;
@@ -28,6 +32,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   chats,
   activeChatId,
   activeView,
+  mobileOpen,
+  onCloseMobile,
   onSelectChat,
   onNewChat,
   onDeleteChat,
@@ -42,8 +48,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   );
 
   return (
-    <aside className="w-76 shrink-0 bg-slate-900/90 border-r border-slate-800 flex flex-col h-full">
-      <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+    <aside
+      className={`fixed inset-y-0 left-0 z-40 w-[84vw] max-w-80 md:static md:w-76 md:translate-x-0 shrink-0 bg-slate-900 border-r border-slate-800 flex flex-col h-full transition-transform duration-200 ease-out ${
+        mobileOpen ? 'translate-x-0' : '-translate-x-full'
+      }`}
+    >
+      <div className="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow">
             <Sparkles className="w-5 h-5 text-white" />
@@ -53,15 +63,25 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             <div className="text-[11px] text-slate-400">LM Studio + Draw Things</div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onNewChat}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
-          title="Start a new chat"
-        >
-          <MessageSquarePlus className="w-3.5 h-3.5" />
-          New
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onNewChat}
+            className="inline-flex items-center gap-1 px-3 py-2 md:px-2.5 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
+            title="Start a new chat"
+          >
+            <MessageSquarePlus className="w-3.5 h-3.5" />
+            New
+          </button>
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 md:hidden"
+            aria-label="Close menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
@@ -71,7 +91,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
         {chats.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-slate-500 bg-slate-950/50 rounded-xl border border-slate-800/60">
-            No chats yet. Click <span className="text-indigo-400 font-medium">New</span> to pick a persona!
+            No chats yet. Tap <span className="text-indigo-400 font-medium">New</span> to pick a persona!
           </div>
         ) : (
           chats.map((chat) => {
@@ -80,19 +100,22 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               <div
                 key={chat.id}
                 onClick={() => onSelectChat(chat.id)}
-                className={`group flex items-center justify-between gap-2 p-2.5 rounded-xl cursor-pointer border transition ${
+                className={`group flex items-center justify-between gap-2 p-2.5 min-h-[52px] rounded-xl cursor-pointer border transition ${
                   isSelected
                     ? 'bg-indigo-600/15 border-indigo-500/50 text-white'
                     : 'bg-transparent border-transparent hover:bg-slate-800/60 text-slate-300'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className="w-9 h-9 rounded-lg flex items-center justify-center text-lg shrink-0"
-                    style={{ backgroundColor: `${chat.persona_color}22` }}
-                  >
-                    {chat.persona_avatar}
-                  </div>
+                  <PersonaAvatar
+                    name={chat.persona_name}
+                    avatarUrl={chat.persona_avatar_url}
+                    avatarEmoji={chat.persona_avatar}
+                    accentColor={chat.persona_color}
+                    sizeClass="w-10 h-10"
+                    textClass="text-lg"
+                    roundedClass="rounded-xl"
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-semibold truncate">{chat.title}</span>
@@ -117,7 +140,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     e.stopPropagation();
                     onDeleteChat(chat.id);
                   }}
-                  className="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-500 hover:text-rose-400 transition"
+                  className="md:opacity-0 md:group-hover:opacity-100 p-1.5 rounded text-slate-500 hover:text-rose-400 transition"
                   title="Delete chat"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -128,7 +151,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         )}
       </div>
 
-      <div className="p-3.5 border-t border-slate-800 space-y-3 bg-slate-950/60">
+      <div className="p-3.5 border-t border-slate-800 space-y-3 bg-slate-950/60 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
         <div className="space-y-1.5">
           <div className="flex justify-between text-[11px] text-slate-400">
             <span>Chat Tokens</span>
@@ -158,7 +181,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           <select
             value={user.gender}
             onChange={(e) => onChangeGender(e.target.value as Gender)}
-            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+            className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
           >
             <option value="woman">Woman</option>
             <option value="man">Man</option>

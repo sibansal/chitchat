@@ -1,19 +1,23 @@
 # Frontend Views and Interactive Visuals
 
-This document defines the user interface screens and the interactive image loader.
+This document defines the mobile-first user interface screens and the interactive image loader.
 
-## 1. Core Screens
+## 1. Mobile-First Layout and Core Screens
+
+All screens use `100dvh` height, touch-friendly controls, and safe-area bottom padding on mobile phones.
 
 1. **Auth View (`AuthView.tsx`)**:
    - Supports Sign In and Sign Up tabs.
    - Sign Up asks for display name, username, email, password, and **gender**.
 2. **Persona Picker (`PersonaPicker.tsx`)**:
-   - Shows personas matched to the user's gender first.
-   - Includes a **Show All** toggle and a **Random Persona** button.
-   - Lets the user choose `Censored Chat` or `Private Chat (Uncensored)` before starting.
+   - Opens as a full-screen sheet on mobile and a modal on desktop.
+   - Shows India-based personas with portrait photos (`PersonaAvatar.tsx`), matched to user gender first.
+   - Includes a **Show All** toggle and a **Random Pick** button.
+   - Lets the user choose `Censored` or `Private` mode before starting.
 3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx`)**:
-   - Left sidebar lists threads with mode badges (`Safe` vs `Private Uncensored`), persona selector, gender profile switcher, and token usage meter.
-   - Center area shows natural human-style chat bubbles, typing animation, and an image prompt bar (`/imagine <prompt>` or image button).
+   - On mobile, `ChatSidebar` opens as a slide-over drawer from the header menu button.
+   - On desktop (`md:` and up), `ChatSidebar` stays pinned on the left.
+   - Center area shows human-style chat bubbles, typing animation, and an image bar (`/imagine <prompt>` or `Image` button).
 4. **Context Binder Drawer (`ContextBinderDrawer.tsx`)**:
    - Slides open from the top bar of any chat thread.
    - Lets the user edit **Scenario**, add/remove **Pinned Facts**, and store **Reference Notes**.
@@ -29,7 +33,7 @@ While Draw Things renders an image, the user sees an interactive HTML5 Canvas in
 
 ### Interactive Features
 1. **Latent Stardust Field**: 120 glowing particles drift in a dark frame.
-2. **Pointer Ripple and Paint**: Moving the cursor pulls or scatters particles; clicking emits a light burst.
+2. **Pointer and Touch Ripple**: Moving a cursor or dragging a finger pulls particles; tapping emits a light burst.
 3. **Visual Style Switcher**: Users can click buttons to switch modes during load time:
    - `Constellation` (connected glowing nodes)
    - `Liquid Prism` (orb waves and color trails)

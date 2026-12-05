@@ -26,6 +26,7 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-chitchat}:${POSTGRES_PASSWORD:-chitchat}@postgres:5432/${POSTGRES_DB:-chitchat}
       LM_STUDIO_URL: ${LM_STUDIO_URL:-http://host.docker.internal:1234}
+      LM_STUDIO_API_KEY: ${LM_STUDIO_API_KEY:-}
       DRAW_THINGS_URL: ${DRAW_THINGS_URL:-http://host.docker.internal:7860}
     command: ["node", "dist-server/scripts/db-seed.js"]
     depends_on:
@@ -47,6 +48,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-chitchat-local-docker-secret}
       DATABASE_URL: postgres://${POSTGRES_USER:-chitchat}:${POSTGRES_PASSWORD:-chitchat}@postgres:5432/${POSTGRES_DB:-chitchat}
       LM_STUDIO_URL: ${LM_STUDIO_URL:-http://host.docker.internal:1234}
+      LM_STUDIO_API_KEY: ${LM_STUDIO_API_KEY:-}
       DRAW_THINGS_URL: ${DRAW_THINGS_URL:-http://host.docker.internal:7860}
     extra_hosts:
       - "host.docker.internal:host-gateway"
