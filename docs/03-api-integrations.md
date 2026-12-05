@@ -29,6 +29,7 @@ Send `POST <base_url>/v1/chat/completions` with JSON body:
 }
 ```
 
+- Before sending to LM Studio, `normalizeMessagesForLlm` folds leading `assistant` opener turns into the `system` prompt and merges adjacent same-role turns so Mistral and Jinja templates see strict `user` / `assistant` alternation.
 - The backend parses `data: {...}` SSE chunks from LM Studio.
 - Each delta token forwards immediately to the frontend over SSE.
 - If LM Studio does not return `usage`, the backend estimates tokens from character length (`ceil(chars / 4)`).

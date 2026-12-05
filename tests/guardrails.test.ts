@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateGuardrail } from '../server/services/guardrails.js';
-import { buildSystemPrompt } from '../server/services/promptBuilder.js';
+import { buildSystemPrompt, normalizeMessagesForLlm } from '../server/services/promptBuilder.js';
 import type { PersonaRecord } from '../server/types.js';
 
 const mockPersona: PersonaRecord = {
@@ -111,5 +111,22 @@ describe('Prompt Builder & Context Binding', () => {
     expect(prompt).toContain('Drink: Oat latte');
     expect(prompt).toContain('Alex just moved to Japan.');
     expect(prompt).toContain('Censored Mode');
+  });
+
+  it('normalizes leading assistant opener and consecutive same-role turns for Mistral Jinja templates', () => {
+    const normalized = normalizeMessagesForLlm('System instructions', [
+      { role: 'assistant', content: 'Rain is tapping on the window.' },
+      { role: 'user', content: 'Hey Maya!' },
+      { role: 'user', content: 'Are you still open?' },
+      { role: 'assistant', content: 'Always open for you.' },
+      { role: 'assistant', content: 'Want a cortado?' },
+      { role: 'user', content: 'Yes please!' },
+    ]);
+
+    expect(normalized[0].role).toBe('system');
+    expect(normalized[0].content).toContain('Rain is tapping on the window.');
+    expect(normalized.slice(1).map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(normalized[1].content).toContain('Hey Maya!\n\nAre you still open?');
+    expect(normalized[2].content).toContain('Always open for you.\n\nWant a cortado?');
   });
 });

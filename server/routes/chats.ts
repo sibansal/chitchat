@@ -7,7 +7,7 @@ import { createAuthMiddleware, type AuthenticatedRequest } from '../middleware/a
 import { generateDrawThingsImage } from '../services/drawthings.js';
 import { evaluateGuardrail } from '../services/guardrails.js';
 import { streamLmStudioChat } from '../services/lmstudio.js';
-import { buildSystemPrompt, parsePinnedFacts } from '../services/promptBuilder.js';
+import { buildSystemPrompt, normalizeMessagesForLlm, parsePinnedFacts } from '../services/promptBuilder.js';
 import { hasChatQuota, hasImageQuota, recordChatUsage, recordImageUsage } from '../services/tokens.js';
 import type { MessageRecord } from '../types.js';
 
@@ -356,6 +356,8 @@ export function createChatsRouter(db: DbClient): Router {
     );
     history.reverse();
 
+    const llmMessages = normalizeMessagesForLlm(systemPrompt, history);
+
     const assistantMsgId = randomUUID();
     writeSseEvent(res, 'start', { userMessageId: userMsgId, assistantMessageId: assistantMsgId });
 
@@ -365,7 +367,7 @@ export function createChatsRouter(db: DbClient): Router {
     try {
       const result = await streamLmStudioChat({
         settings,
-        messages: [{ role: 'system', content: systemPrompt }, ...history],
+        messages: llmMessages,
         onToken: (delta) => writeSseEvent(res, 'delta', { content: delta }),
         signal: abortController.signal,
       });

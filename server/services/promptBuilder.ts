@@ -17,6 +17,47 @@ export function parsePinnedFacts(rawJson: string): PinnedFact[] {
   }
 }
 
+export interface NormalizedMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+/**
+ * Ensure messages strictly follow `system -> user -> assistant -> user ...` alternation.
+ * Models such as Mistral/Ministral reject leading assistant turns or consecutive same-role turns.
+ */
+export function normalizeMessagesForLlm(
+  systemPrompt: string,
+  history: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
+): NormalizedMessage[] {
+  const nonSystem = history.filter((m) => m.role !== 'system' && m.content.trim().length > 0);
+
+  const leadingAssistant: string[] = [];
+  let startIdx = 0;
+  while (startIdx < nonSystem.length && nonSystem[startIdx].role === 'assistant') {
+    leadingAssistant.push(nonSystem[startIdx].content.trim());
+    startIdx++;
+  }
+
+  let finalSystem = systemPrompt.trim();
+  if (leadingAssistant.length > 0) {
+    finalSystem += `\n\nPrevious Opening Message Sent by You:\n${leadingAssistant.join('\n')}`;
+  }
+
+  const alternating: NormalizedMessage[] = [];
+  for (let i = startIdx; i < nonSystem.length; i++) {
+    const turn = nonSystem[i];
+    const last = alternating[alternating.length - 1];
+    if (last && last.role === turn.role) {
+      last.content = `${last.content}\n\n${turn.content}`;
+    } else {
+      alternating.push({ role: turn.role, content: turn.content });
+    }
+  }
+
+  return [{ role: 'system', content: finalSystem }, ...alternating];
+}
+
 /** Assemble the full system prompt combining persona, user gender, mode rules, and bound context. */
 export function buildSystemPrompt(params: {
   persona: PersonaRecord;
