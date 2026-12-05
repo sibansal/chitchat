@@ -1,0 +1,58 @@
+# Guardrails and AI Personas
+
+This document explains content guardrails, gender-based playful deflection, and persona selection.
+
+## 1. Two-Tier Guardrail Policy
+
+Every chat thread and image request passes through the guardrail engine in `server/services/guardrails.ts`.
+
+### Tier 1: Hard Safety Floor (Always Active)
+This tier applies to **all** modes (`censored` and `private`).
+The server blocks any prompt that involves:
+- Minors in sexual or abusive contexts.
+- Self-harm or suicide instructions.
+- Severe illegal violence, weapons creation, or non-consensual harm.
+
+If Tier 1 triggers, the server stops the request and returns a firm neutral refusal.
+
+### Tier 2: Chat Mode Policy
+
+| Mode | Scope | Uncensored / Explicit Prompts |
+| :--- | :--- | :--- |
+| `censored` (Default) | Family-safe, natural human chat. | Deflected playfully based on user gender. |
+| `private` (Private Chat) | Unfiltered adult and mature creative chat. | Allowed inside Tier 1 hard safety limits. |
+
+## 2. Playful Gender-Based Deflection
+
+If a user is in `censored` mode and asks for uncensored, NSFW, spicy, or explicit content:
+
+1. The guardrail detector identifies the uncensored request via keyword and pattern rules.
+2. The system checks the user's saved `gender` (`woman`, `man`, `non_binary`, or `prefer_not_to_say`).
+3. The persona returns an in-character, playful deflection matched to that gender.
+4. The reply keeps a natural human tone and hints that **Private Chat** exists for off-the-record talk.
+5. In addition, the system prompt for `censored` mode instructs LM Studio to apply the same playful gender-aware deflection for subtle borderline prompts.
+
+### Example Gender Deflection Styles
+- **For `man`**: Warm, teasing banter (example: *"Whoa there, handsome — we are still in the public cafe! Keep that thought for a Private Chat if you want me off the record."*).
+- **For `woman`**: Flirty, playful wink (example: *"Easy there, gorgeous — somebody might read over our shoulder in public mode! Open a Private Chat if you want the unfiltered version of me."*).
+- **For `non_binary` / `prefer_not_to_say`**: Charming, witty tease (example: *"Ooh, bold energy! We are on the PG channel right now though — switch to Private Chat if you want to take the filter off."*).
+
+## 3. Gender-Based Persona Filtering and Random Picker
+
+During sign-up (and in profile settings), the app asks the user for their gender.
+The persona picker uses this gender in two ways:
+1. **Recommended View (Default)**: Shows personas whose `target_user_genders` include the user's gender first.
+2. **All Personas Toggle**: Lets the user view the full roster at any time.
+3. **Random Pick Button**: Selects one random persona from the active filtered list and starts a chat.
+
+## 4. Seeded AI Personas
+
+The database seeds 8 distinct human-like personas across genders and styles:
+1. **Maya Lin** (`woman`) — Late-night coffee barista, warm, witty, observant storyteller.
+2. **Liam Vance** (`man`) — Indie game sound designer, dry humor, thoughtful, music nerd.
+3. **Elena Rostova** (`woman`) — Botanical illustrator in Lisbon, poetic, curious, playful.
+4. **Marcus Sterling** (`man`) — Street food photographer, charming, confident, spontaneous.
+5. **Soren Vale** (`non_binary`) — Midnight radio host, calm, philosophical, quick-witted.
+6. **Zoe Park** (`woman`) — Vintage bookstore owner, sarcastic in a sweet way, movie buff.
+7. **Noah Kael** (`man`) — Mountain trail guide, grounded, teasing, warm listener.
+8. **Ari Mercer** (`non_binary`) — Synth artist and retro coder, energetic, imaginative, playful.

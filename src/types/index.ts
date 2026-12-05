@@ -1,0 +1,109 @@
+export type Gender = 'woman' | 'man' | 'non_binary' | 'prefer_not_to_say';
+export type UserRole = 'user' | 'admin';
+export type ChatMode = 'censored' | 'private';
+export type GuardrailTrigger = 'none' | 'hard_block' | 'playful_deflect';
+
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  display_name: string;
+  gender: Gender;
+  role: UserRole;
+  token_quota: number;
+  tokens_used: number;
+  image_credits_quota: number;
+  image_credits_used: number;
+  is_active: number;
+  created_at: string;
+}
+
+export interface Persona {
+  id: string;
+  name: string;
+  tagline: string;
+  bio: string;
+  avatar_emoji: string;
+  accent_color: string;
+  persona_gender: 'woman' | 'man' | 'non_binary';
+  target_user_genders: string[];
+  traits: string[];
+  opener_message?: string;
+  recommended?: boolean;
+}
+
+export interface ChatSummary {
+  id: string;
+  user_id: string;
+  persona_id: string;
+  title: string;
+  mode: ChatMode;
+  created_at: string;
+  updated_at: string;
+  persona_name: string;
+  persona_avatar: string;
+  persona_color: string;
+  persona_tagline: string;
+  last_message: string | null;
+}
+
+export interface PinnedFact {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface ChatContext {
+  scenario: string;
+  pinned_facts: PinnedFact[];
+  reference_notes: string;
+  updated_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  chat_id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  image_data_url: string | null;
+  image_prompt: string | null;
+  guardrail_triggered: GuardrailTrigger;
+  prompt_tokens: number;
+  completion_tokens: number;
+  created_at: string;
+}
+
+export interface AiSettings {
+  id: number;
+  lm_studio_url: string;
+  lm_studio_api_key: string;
+  lm_studio_model: string;
+  lm_temperature: number;
+  lm_max_tokens: number;
+  draw_things_url: string;
+  draw_things_model: string;
+  draw_things_steps: number;
+  draw_things_cfg_scale: number;
+  draw_things_width: number;
+  draw_things_height: number;
+  default_user_token_quota: number;
+  default_image_quota: number;
+  updated_at: string;
+}
+
+export interface ApiTokenItem {
+  id: string;
+  user_id?: string;
+  username?: string;
+  name: string;
+  token_prefix: string;
+  is_revoked: number;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface LmStudioModel {
+  id: string;
+  state?: string;
+  architecture?: string;
+}

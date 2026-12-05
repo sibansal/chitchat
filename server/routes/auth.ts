@@ -1,0 +1,192 @@
+import { randomUUID } from 'node:crypto';
+import { Router } from 'express';
+import { z } from 'zod';
+import type { DbClient } from '../db/database.js';
+import { getAiSettings, getUserById } from '../db/queries.js';
+import {
+  createAuthMiddleware,
+  signSessionToken,
+  toPublicUser,
+  type AuthenticatedRequest,
+} from '../middleware/auth.js';
+import type { UserRecord } from '../types.js';
+import { createApiTokenSecret, hashPassword, verifyPassword } from '../utils/crypto.js';
+
+const genderEnum = z.enum(['woman', 'man', 'non_binary', 'prefer_not_to_say']);
+
+const registerSchema = z.object({
+  username: z.string().trim().min(2).max(32),
+  email: z.string().trim().email(),
+  password: z.string().min(6).max(128),
+  display_name: z.string().trim().min(1).max(48),
+  gender: genderEnum,
+});
+
+const loginSchema = z.object({
+  identifier: z.string().trim().min(1),
+  password: z.string().min(1),
+});
+
+const profileSchema = z.object({
+  display_name: z.string().trim().min(1).max(48).optional(),
+  gender: genderEnum.optional(),
+});
+
+const createTokenSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+});
+
+export function createAuthRouter(db: DbClient): Router {
+  const router = Router();
+  const { requireAuth } = createAuthMiddleware(db);
+
+  router.post('/register', async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid registration data.' });
+      return;
+    }
+
+    const { username, email, password, display_name, gender } = parsed.data;
+    const normalizedUsername = username.toLowerCase();
+    const normalizedEmail = email.toLowerCase();
+
+    const existing = await db.queryOne<{ id: string }>(
+      'SELECT id FROM users WHERE lower(username) = $1 OR lower(email) = $2',
+      [normalizedUsername, normalizedEmail]
+    );
+
+    if (existing) {
+      res.status(409).json({ error: 'Username or email already exists.' });
+      return;
+    }
+
+    const settings = await getAiSettings(db);
+    const id = randomUUID();
+    const now = new Date().toISOString();
+
+    await db.execute(
+      `INSERT INTO users (
+        id, username, email, password_hash, display_name, gender, role,
+        token_quota, tokens_used, image_credits_quota, image_credits_used, is_active, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'user', $7, 0, $8, 0, 1, $9)`,
+      [
+        id,
+        normalizedUsername,
+        normalizedEmail,
+        hashPassword(password),
+        display_name,
+        gender,
+        settings.default_user_token_quota,
+        settings.default_image_quota,
+        now,
+      ]
+    );
+
+    const created = (await getUserById(db, id))!;
+    const token = signSessionToken(id);
+    res.status(201).json({ token, user: toPublicUser(created) });
+  });
+
+  router.post('/login', async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Username/email and password are required.' });
+      return;
+    }
+
+    const idNorm = parsed.data.identifier.toLowerCase();
+    const user = await db.queryOne<UserRecord>(
+      'SELECT * FROM users WHERE lower(username) = $1 OR lower(email) = $2',
+      [idNorm, idNorm]
+    );
+
+    if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
+      res.status(401).json({ error: 'Invalid credentials.' });
+      return;
+    }
+
+    if (user.is_active === 0) {
+      res.status(403).json({ error: 'Account is disabled by admin.' });
+      return;
+    }
+
+    const token = signSessionToken(user.id);
+    res.json({ token, user: toPublicUser(user) });
+  });
+
+  router.get('/me', requireAuth, (req: AuthenticatedRequest, res) => {
+    res.json({ user: req.user });
+  });
+
+  router.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const parsed = profileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid profile update.' });
+      return;
+    }
+
+    const user = req.user!;
+    const nextName = parsed.data.display_name ?? user.display_name;
+    const nextGender = parsed.data.gender ?? user.gender;
+
+    await db.execute('UPDATE users SET display_name = $1, gender = $2 WHERE id = $3', [
+      nextName,
+      nextGender,
+      user.id,
+    ]);
+
+    const updated = (await getUserById(db, user.id))!;
+    res.json({ user: toPublicUser(updated) });
+  });
+
+  router.get('/tokens', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const rows = await db.query(
+      'SELECT id, name, token_prefix, is_revoked, last_used_at, created_at FROM api_tokens WHERE user_id = $1 ORDER BY created_at DESC',
+      [req.user!.id]
+    );
+    res.json({ tokens: rows });
+  });
+
+  router.post('/tokens', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const parsed = createTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Token name is required.' });
+      return;
+    }
+
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const secret = createApiTokenSecret();
+
+    await db.execute(
+      `INSERT INTO api_tokens (id, user_id, name, token_prefix, token_hash, is_revoked, created_at)
+       VALUES ($1, $2, $3, $4, $5, 0, $6)`,
+      [id, req.user!.id, parsed.data.name, secret.prefix, secret.hash, now]
+    );
+
+    res.status(201).json({
+      token: {
+        id,
+        name: parsed.data.name,
+        token_prefix: secret.prefix,
+        raw_token: secret.rawToken,
+        created_at: now,
+      },
+    });
+  });
+
+  router.delete('/tokens/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const result = await db.execute(
+      'UPDATE api_tokens SET is_revoked = 1 WHERE id = $1 AND user_id = $2',
+      [String(req.params.id), req.user!.id]
+    );
+    if (result.rowCount === 0) {
+      res.status(404).json({ error: 'Token not found.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  return router;
+}

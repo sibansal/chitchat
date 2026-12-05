@@ -1,0 +1,120 @@
+# Database Schema
+
+ChitChat stores all data in PostgreSQL 17 using the `pg` driver (`DbClient` wrapper).
+Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 tables.
+
+## Seed and Migration Scripts
+
+1. Run `npm run db:migrate` (`scripts/db-migrate.ts`) to create tables.
+2. Run `npm run db:seed` (`scripts/db-seed.ts`) to seed AI settings, 8 personas, 2 accounts, and 1 sample chat.
+3. Inside Docker Compose, the `db-seed` service runs `dist-server/scripts/db-seed.js` after `postgres` passes health checks.
+
+## 1. Tables Overview
+
+| Table | Purpose |
+| :--- | :--- |
+| `users` | User accounts, gender selection, role (`user` or `admin`), and token quotas. |
+| `api_tokens` | User or admin personal API access tokens (hashed). |
+| `ai_settings` | Singleton configuration for LM Studio and Draw Things endpoints. |
+| `personalities` | AI persona catalog with gender affinity, voice prompt, and avatar theme. |
+| `chats` | Chat threads owned by a user, linked to a persona and mode (`censored` or `private`). |
+| `chat_contexts` | Bound scenario, pinned facts JSON, and reference notes per chat thread. |
+| `messages` | Chat messages (`user`, `assistant`, `system`) with optional image data and token counts. |
+| `token_usage_logs` | Audit log of chat tokens and image credits used per request. |
+
+## 2. Table Definitions
+
+### `users`
+- `id` (TEXT PK): UUID string.
+- `username` (TEXT UNIQUE): Login handle.
+- `email` (TEXT UNIQUE): User email address.
+- `password_hash` (TEXT): Scrypt password hash (`salt:hash`).
+- `display_name` (TEXT): Name shown in chats.
+- `gender` (TEXT): `woman`, `man`, `non_binary`, or `prefer_not_to_say`.
+- `role` (TEXT): `user` or `admin`.
+- `token_quota` (INTEGER): Maximum monthly/allocated token budget.
+- `tokens_used` (INTEGER): Total tokens spent by this user.
+- `image_credits_quota` (INTEGER): Maximum image generations allowed.
+- `image_credits_used` (INTEGER): Total images created by this user.
+- `is_active` (INTEGER): `1` for active, `0` for disabled.
+- `created_at` (TEXT): ISO timestamp.
+
+### `api_tokens`
+- `id` (TEXT PK): UUID string.
+- `user_id` (TEXT FK -> `users.id`): Token owner.
+- `name` (TEXT): Label for the token.
+- `token_prefix` (TEXT): First 8 characters for display.
+- `token_hash` (TEXT): SHA-256 hash of the secret token.
+- `is_revoked` (INTEGER): `1` if revoked, `0` if active.
+- `last_used_at` (TEXT): ISO timestamp or NULL.
+- `created_at` (TEXT): ISO timestamp.
+
+### `ai_settings`
+- `id` (INTEGER PK): Fixed row `1`.
+- `lm_studio_url` (TEXT): Default `http://localhost:1234`.
+- `lm_studio_api_key` (TEXT): Optional bearer token for LM Studio.
+- `lm_studio_model` (TEXT): Active model identifier.
+- `lm_temperature` (DOUBLE PRECISION): Default `0.85`.
+- `lm_max_tokens` (INTEGER): Default `600`.
+- `draw_things_url` (TEXT): Default `http://localhost:7860` (`http://host.docker.internal:7860` in Docker).
+- `draw_things_model` (TEXT): Optional Draw Things checkpoint name.
+- `draw_things_steps` (INTEGER): Default `20`.
+- `draw_things_cfg_scale` (DOUBLE PRECISION): Default `7.0`.
+- `draw_things_width` (INTEGER): Default `768`.
+- `draw_things_height` (INTEGER): Default `768`.
+- `default_user_token_quota` (INTEGER): Default `100000`.
+- `default_image_quota` (INTEGER): Default `50`.
+- `updated_at` (TEXT): ISO timestamp.
+
+### `personalities`
+- `id` (TEXT PK): Slug identifier (example: `maya-coffee`).
+- `name` (TEXT): Persona name.
+- `tagline` (TEXT): Short summary shown on cards.
+- `bio` (TEXT): Character background.
+- `avatar_emoji` (TEXT): Visual badge icon.
+- `accent_color` (TEXT): Hex color for UI styling.
+- `persona_gender` (TEXT): `woman`, `man`, or `non_binary`.
+- `target_user_genders` (TEXT): JSON array of recommended user genders.
+- `traits_json` (TEXT): JSON array of personality tags.
+- `system_prompt` (TEXT): Human-like conversational instructions.
+- `opener_message` (TEXT): First greeting message in a new chat.
+- `playful_deflections_json` (TEXT): Gender-keyed playful responses for censored mode.
+
+### `chats`
+- `id` (TEXT PK): UUID string.
+- `user_id` (TEXT FK -> `users.id`): Thread owner.
+- `persona_id` (TEXT FK -> `personalities.id`): Active AI character.
+- `title` (TEXT): Chat thread title.
+- `mode` (TEXT): `censored` or `private`.
+- `created_at` (TEXT): ISO timestamp.
+- `updated_at` (TEXT): ISO timestamp.
+
+### `chat_contexts`
+- `chat_id` (TEXT PK FK -> `chats.id`): One context record per chat thread.
+- `scenario` (TEXT): Scene, setting, or roleplay backdrop.
+- `pinned_facts_json` (TEXT): JSON array of remembered facts (`{id, label, value}`).
+- `reference_notes` (TEXT): Extra background notes bound to the chat.
+- `updated_at` (TEXT): ISO timestamp.
+
+### `messages`
+- `id` (TEXT PK): UUID string.
+- `chat_id` (TEXT FK -> `chats.id`): Parent chat thread.
+- `role` (TEXT): `user`, `assistant`, or `system`.
+- `content` (TEXT): Message text.
+- `image_data_url` (TEXT): Base64 PNG data URL if the message includes an image.
+- `image_prompt` (TEXT): Prompt sent to Draw Things.
+- `guardrail_triggered` (TEXT): `none`, `hard_block`, or `playful_deflect`.
+- `prompt_tokens` (INTEGER): Input token count.
+- `completion_tokens` (INTEGER): Output token count.
+- `created_at` (TEXT): ISO timestamp.
+
+### `token_usage_logs`
+- `id` (TEXT PK): UUID string.
+- `user_id` (TEXT FK -> `users.id`): User charged.
+- `chat_id` (TEXT): Related chat thread or NULL.
+- `kind` (TEXT): `chat` or `image`.
+- `model` (TEXT): Model name used.
+- `prompt_tokens` (INTEGER): Input tokens.
+- `completion_tokens` (INTEGER): Output tokens.
+- `total_tokens` (INTEGER): Sum of tokens or image token equivalent.
+- `created_at` (TEXT): ISO timestamp.

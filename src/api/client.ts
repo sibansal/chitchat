@@ -1,0 +1,311 @@
+import type {
+  AiSettings,
+  ApiTokenItem,
+  ChatContext,
+  ChatMessage,
+  ChatMode,
+  ChatSummary,
+  Gender,
+  GuardrailTrigger,
+  LmStudioModel,
+  Persona,
+  PinnedFact,
+  User,
+} from '../types';
+
+const TOKEN_STORAGE_KEY = 'chitchat_token';
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init.headers as Record<string, string> | undefined),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(path, { ...init, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export const authApi = {
+  register(payload: {
+    username: string;
+    email: string;
+    password: string;
+    display_name: string;
+    gender: Gender;
+  }) {
+    return apiFetch<{ token: string; user: User }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  login(identifier: string, password: string) {
+    return apiFetch<{ token: string; user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    });
+  },
+  me() {
+    return apiFetch<{ user: User }>('/api/auth/me');
+  },
+  updateProfile(payload: { display_name?: string; gender?: Gender }) {
+    return apiFetch<{ user: User }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  listMyTokens() {
+    return apiFetch<{ tokens: ApiTokenItem[] }>('/api/auth/tokens');
+  },
+  createMyToken(name: string) {
+    return apiFetch<{ token: ApiTokenItem & { raw_token: string } }>('/api/auth/tokens', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
+  },
+  revokeMyToken(id: string) {
+    return apiFetch<{ ok: boolean }>(`/api/auth/tokens/${id}`, { method: 'DELETE' });
+  },
+};
+
+export const personasApi = {
+  list(onlyRecommended = false) {
+    return apiFetch<{ userGender: Gender; personas: Persona[] }>(
+      `/api/personas?onlyRecommended=${onlyRecommended ? 'true' : 'false'}`
+    );
+  },
+  random(all = false) {
+    return apiFetch<{ persona: Persona }>(`/api/personas/random?all=${all ? 'true' : 'false'}`);
+  },
+};
+
+export const chatsApi = {
+  list() {
+    return apiFetch<{ chats: ChatSummary[] }>('/api/chats');
+  },
+  create(payload: {
+    persona_id: string;
+    mode: ChatMode;
+    title?: string;
+    scenario?: string;
+  }) {
+    return apiFetch<{ chat: ChatSummary }>('/api/chats', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  get(chatId: string) {
+    return apiFetch<{
+      chat: ChatSummary;
+      persona: Persona;
+      context: ChatContext;
+      messages: ChatMessage[];
+    }>(`/api/chats/${chatId}`);
+  },
+  update(chatId: string, payload: { title?: string; mode?: ChatMode }) {
+    return apiFetch<{ chat: ChatSummary }>(`/api/chats/${chatId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  remove(chatId: string) {
+    return apiFetch<{ ok: boolean }>(`/api/chats/${chatId}`, { method: 'DELETE' });
+  },
+  saveContext(
+    chatId: string,
+    payload: { scenario: string; pinned_facts: PinnedFact[]; reference_notes: string }
+  ) {
+    return apiFetch<{ context: ChatContext }>(`/api/chats/${chatId}/context`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  generateImage(chatId: string, prompt: string, negative_prompt?: string) {
+    return apiFetch<{
+      blocked: boolean;
+      trigger?: GuardrailTrigger;
+      userMessage: ChatMessage;
+      assistantMessage: ChatMessage;
+      creditsUsed?: number;
+      creditsQuota?: number;
+    }>(`/api/chats/${chatId}/image`, {
+      method: 'POST',
+      body: JSON.stringify({ prompt, negative_prompt }),
+    });
+  },
+  async streamMessage(
+    chatId: string,
+    content: string,
+    handlers: {
+      onStart?: (data: { userMessageId: string; assistantMessageId: string }) => void;
+      onDelta: (delta: string) => void;
+      onDone: (data: {
+        guardrailTriggered: GuardrailTrigger;
+        assistantMessage: ChatMessage;
+        tokensUsed: number;
+        tokenQuota: number;
+      }) => void;
+      onError: (errMsg: string) => void;
+    }
+  ): Promise<void> {
+    const token = getStoredToken();
+    const res = await fetch(`/api/chats/${chatId}/messages`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ content }),
+    });
+
+    if (!res.ok || !res.body) {
+      const errBody = await res.json().catch(() => ({}));
+      handlers.onError((errBody as { error?: string }).error || `Request failed (${res.status})`);
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let currentEvent = 'message';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() ?? '';
+
+      for (const block of blocks) {
+        const lines = block.split('\n');
+        let eventName = currentEvent;
+        let dataLine = '';
+
+        for (const line of lines) {
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataLine += line.slice(5).trim();
+          }
+        }
+
+        if (!dataLine) continue;
+        const parsed = JSON.parse(dataLine);
+
+        if (eventName === 'start') {
+          handlers.onStart?.(parsed);
+        } else if (eventName === 'delta') {
+          handlers.onDelta(parsed.content ?? '');
+        } else if (eventName === 'done') {
+          handlers.onDone(parsed);
+        } else if (eventName === 'error') {
+          handlers.onError(parsed.error ?? 'Unknown stream error.');
+        }
+      }
+    }
+  },
+};
+
+export const adminApi = {
+  getSettings() {
+    return apiFetch<{ settings: AiSettings }>('/api/admin/settings');
+  },
+  updateSettings(payload: Partial<AiSettings>) {
+    return apiFetch<{ settings: AiSettings }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  testLmStudio(lm_studio_url?: string, lm_studio_api_key?: string) {
+    return apiFetch<{ ok: boolean; models: LmStudioModel[]; source?: string; error?: string }>(
+      '/api/admin/test-lmstudio',
+      {
+        method: 'POST',
+        body: JSON.stringify({ lm_studio_url, lm_studio_api_key }),
+      }
+    );
+  },
+  testDrawThings(draw_things_url?: string) {
+    return apiFetch<{ ok: boolean; info?: unknown; error?: string }>('/api/admin/test-drawthings', {
+      method: 'POST',
+      body: JSON.stringify({ draw_things_url }),
+    });
+  },
+  listUsers() {
+    return apiFetch<{ users: User[] }>('/api/admin/users');
+  },
+  updateUser(
+    userId: string,
+    payload: {
+      role?: 'user' | 'admin';
+      is_active?: boolean;
+      token_quota?: number;
+      image_credits_quota?: number;
+      gender?: Gender;
+    }
+  ) {
+    return apiFetch<{ user: User }>(`/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  resetUserUsage(userId: string) {
+    return apiFetch<{ user: User }>(`/api/admin/users/${userId}/reset-usage`, {
+      method: 'POST',
+    });
+  },
+  getTokensDashboard() {
+    return apiFetch<{
+      tokens: ApiTokenItem[];
+      usageSummary: { total_tokens: number; chat_tokens: number; image_count: number };
+      recentLogs: Array<{
+        id: string;
+        username: string;
+        kind: string;
+        model: string;
+        prompt_tokens: number;
+        completion_tokens: number;
+        total_tokens: number;
+        created_at: string;
+      }>;
+    }>('/api/admin/tokens');
+  },
+  createTokenForUser(user_id: string, name: string) {
+    return apiFetch<{ token: ApiTokenItem & { raw_token: string } }>('/api/admin/tokens', {
+      method: 'POST',
+      body: JSON.stringify({ user_id, name }),
+    });
+  },
+  revokeToken(id: string) {
+    return apiFetch<{ ok: boolean }>(`/api/admin/tokens/${id}`, { method: 'DELETE' });
+  },
+  testGuardrail(payload: { text: string; mode: ChatMode; gender: Gender; persona_id?: string }) {
+    return apiFetch<{ decision: { allowed: boolean; trigger: GuardrailTrigger; reply?: string; reason?: string } }>(
+      '/api/admin/guardrail-check',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+};
