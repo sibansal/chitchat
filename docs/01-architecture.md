@@ -70,6 +70,8 @@ chitchat/
 │   ├── App.tsx             # Root router and auth state
 │   ├── api/                # Typed fetch and SSE helpers
 │   ├── types/              # Shared TypeScript interfaces
+│   ├── utils/
+│   │   └── dpCache.ts      # Per-user browser cache for 1st generated persona DP
 │   └── components/
 │       ├── AuthView.tsx            # Sign in and sign up with gender picker
 │       ├── PersonaAvatar.tsx       # Portrait photo with emoji fallback badge

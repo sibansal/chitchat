@@ -108,6 +108,7 @@ export async function generateConfiguredImage(params: {
 
   const shouldUsePersona = apiConfig.include_persona === 1 && Boolean(persona);
   const shouldKeepFaceSame = apiConfig.keep_face_same === 1 && Boolean(persona);
+  const shouldUsePhiRatio = apiConfig.use_phi_beauty_ratio === 1;
 
   const promptParts = [prompt.trim()];
   if (shouldUsePersona && persona) {
@@ -119,6 +120,18 @@ export async function generateConfiguredImage(params: {
       promptParts.push(faceDesc);
     }
     promptParts.push('same person, consistent facial identity, identical face');
+  }
+  if (shouldUsePhiRatio) {
+    promptParts.push(
+      'phi 1.618 golden ratio facial proportions, balanced symmetrical facial harmony, natural photogenic bone structure'
+    );
+  }
+  const modeAppend =
+    mode === 'censored'
+      ? apiConfig.prompt_append_safe.trim()
+      : apiConfig.prompt_append_private.trim();
+  if (modeAppend) {
+    promptParts.push(modeAppend);
   }
   const finalPrompt = promptParts.join(', ');
 
@@ -155,6 +168,7 @@ export async function generateConfiguredImage(params: {
           steps: apiConfig.steps,
           cfg_scale: apiConfig.cfg_scale,
           keep_face_same: shouldKeepFaceSame,
+          use_phi_beauty_ratio: shouldUsePhiRatio,
           ...(apiConfig.model.trim() ? { model: apiConfig.model.trim() } : {}),
           ...(shouldUsePersona && persona
             ? {

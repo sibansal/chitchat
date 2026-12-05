@@ -97,6 +97,26 @@ export const personasApi = {
   random(all = false) {
     return apiFetch<{ persona: Persona }>(`/api/personas/random?all=${all ? 'true' : 'false'}`);
   },
+  create(payload: {
+    name: string;
+    persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+    tagline: string;
+    bio: string;
+    traits: string[];
+    face_description?: string;
+    system_prompt?: string;
+    opener_message?: string;
+    avatar_emoji?: string;
+    accent_color?: string;
+  }) {
+    return apiFetch<{ persona: Persona }>('/api/personas', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  remove(id: string) {
+    return apiFetch<{ ok: boolean }>(`/api/personas/${id}`, { method: 'DELETE' });
+  },
 };
 
 export const chatsApi = {
@@ -249,8 +269,11 @@ export interface SaveApiConfigPayload {
   negative_prompt: string;
   negative_prompt_safe: string;
   negative_prompt_private: string;
+  prompt_append_safe: string;
+  prompt_append_private: string;
   include_persona: boolean;
   keep_face_same: boolean;
+  use_phi_beauty_ratio: boolean;
   custom_params_json: string;
   custom_headers_json: string;
   is_active: boolean;

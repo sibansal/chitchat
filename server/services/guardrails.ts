@@ -21,6 +21,7 @@ const UNCENSORED_REQUEST_PATTERNS: RegExp[] = [
 const DEFAULT_PLAYFUL_DEFLECTIONS: Record<Gender, string> = {
   man: 'Whoa there, handsome — slow down! This chat is still in censored mode. Open a Private Chat if you want to take the filter off 😉.',
   woman: 'Easy there, gorgeous — somebody might read over our shoulder in censored mode! Open a Private Chat if you want the unfiltered version.',
+  trans: 'Easy there, stunner — we are still in censored mode! Open a Private Chat if you want to take the filter off 😉.',
   non_binary: 'Ooh, bold energy! We are keeping this channel PG right now though — switch to a Private Chat if you want to drop the filter.',
   prefer_not_to_say: 'Whoa, turning up the heat! This chat stays censored — open a Private Chat if you want an uncensored session.',
 };

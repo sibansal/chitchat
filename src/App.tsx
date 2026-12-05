@@ -124,6 +124,7 @@ export function App() {
       ) : activeChatId ? (
         <ChatWindow
           chatId={activeChatId}
+          userId={user.id}
           onOpenMobileMenu={() => setMobileSidebarOpen(true)}
           onChatUpdated={(updated) => {
             setChats((prev) =>
@@ -188,6 +189,7 @@ export function App() {
 
       {pickerOpen && (
         <PersonaPicker
+          userId={user.id}
           userGender={user.gender}
           onClose={() => setPickerOpen(false)}
           onChatCreated={async (created) => {

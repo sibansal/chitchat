@@ -21,9 +21,11 @@ const mockPersona: PersonaRecord = {
   playful_deflections_json: JSON.stringify({
     man: 'Whoa there, handsome — open a Private Chat!',
     woman: 'Easy there, babe — open a Private Chat!',
+    trans: 'Easy there, stunner — open a Private Chat!',
     non_binary: 'Ooh, spicy energy — switch to Private Chat!',
     prefer_not_to_say: 'Open a Private Chat for uncensored mode!',
   }),
+  created_by_user_id: null,
 };
 
 describe('Guardrail Engine', () => {

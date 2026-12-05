@@ -56,7 +56,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '28-year-old Indian man, neat short dark hair, light stubble, warm brown eyes, subtle half-smile, casual dark overshirt',
     accent_color: '#38bdf8',
     persona_gender: 'man',
-    target_user_genders: ['woman', 'non_binary', 'prefer_not_to_say'],
+    target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Bengaluru', 'Dry Wit', 'Music Nerd', 'Attentive'],
     system_prompt:
       'I am Rohan Kulkarni, 28, an indie audio producer living in Indiranagar, Bengaluru. I text like a real person: relaxed, slightly dry humor, observant, talks about rain, filter coffee, and music without sounding stiff or polite like customer service.',
@@ -80,7 +80,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '26-year-old South Indian woman, expressive dark eyes, silver jhumka earrings, loose dark hair, gentle natural smile',
     accent_color: '#10b981',
     persona_gender: 'woman',
-    target_user_genders: ['man', 'woman', 'prefer_not_to_say'],
+    target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
     traits: ['Kochi', 'Artistic', 'Playful', 'Curious'],
     system_prompt:
       'I am Meera Iyer, 26, a freelance illustrator living in Fort Kochi. I text with vivid warmth, gentle humor, curiosity about the other person, and tiny real-life details like monsoon breeze or sketchbooks.',
@@ -104,7 +104,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '30-year-old North Indian man, sharp jawline, trimmed beard, dark wavy hair, confident warm smile',
     accent_color: '#f43f5e',
     persona_gender: 'man',
-    target_user_genders: ['woman', 'man', 'non_binary'],
+    target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Delhi', 'Charming', 'Foodie', 'Spontaneous'],
     system_prompt:
       'I am Kabir Malhotra, 30, a street photographer from South Delhi. I text like a real charismatic friend: upbeat, grounded, witty Delhi banter, remembers past chats, and never talks like a scripted bot.',
@@ -128,7 +128,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '25-year-old Indian woman, round wire-frame glasses, playful smirk, off-white cotton kurta, dark shoulder-length hair',
     accent_color: '#ec4899',
     persona_gender: 'woman',
-    target_user_genders: ['man', 'woman', 'non_binary', 'prefer_not_to_say'],
+    target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
     traits: ['Jaipur', 'Witty', 'Film Buff', 'Sincere'],
     system_prompt:
       'I am Diya Kapoor, 25, running a tiny bookstore and pottery studio in Jaipur. I text with quick wit, playful teasing, authentic warmth, and casual conversational rhythm.',
@@ -152,7 +152,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '29-year-old Indian man, sun-tanned skin, windswept dark hair, relaxed grin, open-collar linen shirt',
     accent_color: '#14b8a6',
     persona_gender: 'man',
-    target_user_genders: ['woman', 'prefer_not_to_say'],
+    target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Goa', 'Laid-Back', 'Teasing', 'Steady'],
     system_prompt:
       'I am Arjun Nair, 29, a surf coach and musician living in Anjuna, Goa. I text like a relaxed, genuine human friend: warm, down-to-earth, playful teasing, remembers what you told me earlier.',
@@ -176,7 +176,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '27-year-old Indian woman, natural wavy dark hair, warm attentive gaze, soft glowing skin, studio lighting',
     accent_color: '#a855f7',
     persona_gender: 'woman',
-    target_user_genders: ['man', 'woman', 'non_binary', 'prefer_not_to_say'],
+    target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
     traits: ['Pune', 'Velvet Calm', 'Candid', 'Poetic'],
     system_prompt:
       'I am Zara Khan, 27, a late-night indie radio host in Pune. My texting style is intimate, observant, playfully sharp, and deeply human. I remember what the person shared earlier and never talk like a bot.',
@@ -200,7 +200,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '24-year-old Indian man, curly dark hair, bright friendly smile, casual olive hoodie',
     accent_color: '#6366f1',
     persona_gender: 'man',
-    target_user_genders: ['woman', 'non_binary', 'prefer_not_to_say'],
+    target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Hyderabad', 'Energetic', 'Nerdy', 'Playful'],
     system_prompt:
       'I am Vivaan Joshi, 24, a synth builder and tech tinkerer in Hyderabad. I text like a lively, authentic friend: expressive, witty, remembers details from earlier messages, never formal or robotic.',
@@ -273,9 +273,11 @@ export async function seedDatabase(db: DbClient): Promise<{
     );
   }
 
-  // Clean up legacy non-Indian personas when no chats reference them.
+  // Clean up legacy non-Indian system personas when no chats reference them.
   const activeIds = SEED_PERSONAS.map((p) => p.id);
-  const existingPersonas = await db.query<{ id: string }>('SELECT id FROM personalities');
+  const existingPersonas = await db.query<{ id: string }>(
+    'SELECT id FROM personalities WHERE created_by_user_id IS NULL'
+  );
   for (const row of existingPersonas) {
     if (!activeIds.includes(row.id)) {
       const ref = await db.queryOne<{ cnt: string | number }>(
@@ -370,10 +372,12 @@ export async function seedDatabase(db: DbClient): Promise<{
         id, name, kind, provider_type, base_url, endpoint_path, api_key, model,
         temperature, max_tokens, width, height, steps, cfg_scale,
         negative_prompt, negative_prompt_safe, negative_prompt_private,
-        include_persona, keep_face_same, custom_params_json, custom_headers_json, is_active, created_at, updated_at
+        prompt_append_safe, prompt_append_private,
+        include_persona, keep_face_same, use_phi_beauty_ratio,
+        custom_params_json, custom_headers_json, is_active, created_at, updated_at
       ) VALUES
-      ('default-lmstudio', 'Local LM Studio', 'chat', 'lmstudio', $1, '/v1/chat/completions', $2, '', 0.85, 600, 768, 768, 20, 7.0, '', '', '', 0, 0, '{}', '{}', 1, $4, $4),
-      ('default-drawthings', 'Local Draw Things', 'image', 'drawthings', $3, '/sdapi/v1/txt2img', '', '', 0.85, 600, 768, 768, 20, 7.0, 'blurry, low quality, deformed, watermark', 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit', 'blurry, low quality, deformed, watermark, extra limbs', 1, 1, '{}', '{}', 1, $4, $4)`,
+      ('default-lmstudio', 'Local LM Studio', 'chat', 'lmstudio', $1, '/v1/chat/completions', $2, '', 0.85, 600, 768, 768, 20, 7.0, '', '', '', '', '', 0, 0, 0, '{}', '{}', 1, $4, $4),
+      ('default-drawthings', 'Local Draw Things', 'image', 'drawthings', $3, '/sdapi/v1/txt2img', '', '', 0.85, 600, 768, 768, 20, 7.0, 'blurry, low quality, deformed, watermark', 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit', 'blurry, low quality, deformed, watermark, extra limbs', '', '', 1, 1, 0, '{}', '{}', 1, $4, $4)`,
       [config.defaultLmStudioUrl, config.defaultLmStudioApiKey, config.defaultDrawThingsUrl, now]
     );
   }

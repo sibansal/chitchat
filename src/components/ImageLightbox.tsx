@@ -1,17 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { Download, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Download, RotateCcw, UserCheck, X, ZoomIn, ZoomOut } from 'lucide-react';
 
 interface ImageLightboxProps {
   src: string;
   alt?: string;
+  onSetAsDp?: () => void;
   onClose: () => void;
 }
 
-export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt = 'Photo', onClose }) => {
+export const ImageLightbox: React.FC<ImageLightboxProps> = ({
+  src,
+  alt = 'Photo',
+  onSetAsDp,
+  onClose,
+}) => {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [dpSavedNotice, setDpSavedNotice] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -107,6 +114,20 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, alt = 'Photo'
         </div>
 
         <div className="flex items-center gap-2">
+          {onSetAsDp && (
+            <button
+              type="button"
+              onClick={() => {
+                onSetAsDp();
+                setDpSavedNotice(true);
+                window.setTimeout(() => setDpSavedNotice(false), 2000);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-xs font-semibold text-white transition"
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              {dpSavedNotice ? 'Saved as DP' : 'Use as DP'}
+            </button>
+          )}
           <a
             href={src}
             download={`photo-${Date.now()}.png`}

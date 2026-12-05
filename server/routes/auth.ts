@@ -12,7 +12,7 @@ import {
 import type { UserRecord } from '../types.js';
 import { createApiTokenSecret, hashPassword, verifyPassword } from '../utils/crypto.js';
 
-const genderEnum = z.enum(['woman', 'man', 'non_binary', 'prefer_not_to_say']);
+const genderEnum = z.enum(['woman', 'man', 'trans', 'non_binary', 'prefer_not_to_say']);
 
 const registerSchema = z.object({
   username: z.string().trim().min(2).max(32),

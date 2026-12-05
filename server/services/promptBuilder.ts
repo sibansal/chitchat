@@ -3,6 +3,7 @@ import type { ChatContextRecord, ChatMode, Gender, PersonaRecord, PinnedFact } f
 const GENDER_LABELS: Record<Gender, string> = {
   woman: 'woman',
   man: 'man',
+  trans: 'trans person',
   non_binary: 'non-binary person',
   prefer_not_to_say: 'friend',
 };

@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { chatsApi } from '../api/client';
 import type { ChatContext, ChatMessage, ChatMode, ChatSummary, Persona } from '../types';
+import {
+  getUserPersonaDp,
+  saveFirstPersonaDpIfMissing,
+  setUserPersonaDp,
+  subscribeDpUpdates,
+} from '../utils/dpCache';
 import { ContextBinderDrawer } from './ContextBinderDrawer';
 import { ImageLightbox } from './ImageLightbox';
 import { ImageLoadingCard } from './ImageLoadingCard';
@@ -20,6 +26,7 @@ import { PersonaAvatar } from './PersonaAvatar';
 
 interface ChatWindowProps {
   chatId: string;
+  userId: string;
   onOpenMobileMenu: () => void;
   onChatUpdated: (updated: Partial<ChatSummary>) => void;
   onQuotaUpdated: (tokensUsed: number, imageCreditsUsed?: number) => void;
@@ -27,6 +34,7 @@ interface ChatWindowProps {
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
+  userId,
   onOpenMobileMenu,
   onChatUpdated,
   onQuotaUpdated,
@@ -48,8 +56,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [, setDpTick] = useState(0);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
 
   useEffect(() => {
     let active = true;
@@ -98,6 +109,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       const res = await chatsApi.generateImage(chat.id, requestText);
       setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
       onChatUpdated({ id: chat.id, last_message: res.assistantMessage.content });
+      if (!res.blocked && res.assistantMessage.image_data_url && persona) {
+        await saveFirstPersonaDpIfMissing(userId, persona.id, res.assistantMessage.image_data_url);
+      }
       if (!res.blocked && res.creditsUsed !== undefined) {
         onQuotaUpdated(-1, res.creditsUsed);
       }
@@ -185,6 +199,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     context.pinned_facts.length +
     (context.reference_notes.trim() ? 1 : 0);
 
+  const effectiveAvatarUrl = getUserPersonaDp(userId, persona.id) ?? persona.avatar_url;
+
   return (
     <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950 relative">
       <header className="px-3 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-800 bg-slate-900/80 backdrop-blur flex flex-wrap items-center justify-between gap-2">
@@ -200,7 +216,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
           <PersonaAvatar
             name={persona.name}
-            avatarUrl={persona.avatar_url}
+            avatarUrl={effectiveAvatarUrl}
             avatarEmoji={persona.avatar_emoji}
             accentColor={persona.accent_color}
             sizeClass="w-9 h-9 sm:w-10 sm:h-10"
@@ -299,7 +315,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 <div className="mt-1 hidden sm:block">
                   <PersonaAvatar
                     name={persona.name}
-                    avatarUrl={persona.avatar_url}
+                    avatarUrl={effectiveAvatarUrl}
                     avatarEmoji={persona.avatar_emoji}
                     accentColor={persona.accent_color}
                     sizeClass="w-8 h-8"
@@ -358,7 +374,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <div className="mt-1 hidden sm:block">
               <PersonaAvatar
                 name={persona.name}
-                avatarUrl={persona.avatar_url}
+                avatarUrl={effectiveAvatarUrl}
                 avatarEmoji={persona.avatar_emoji}
                 accentColor={persona.accent_color}
                 sizeClass="w-8 h-8"
@@ -385,7 +401,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <div className="mt-1 hidden sm:block">
               <PersonaAvatar
                 name={persona.name}
-                avatarUrl={persona.avatar_url}
+                avatarUrl={effectiveAvatarUrl}
                 avatarEmoji={persona.avatar_emoji}
                 accentColor={persona.accent_color}
                 sizeClass="w-8 h-8"
@@ -479,6 +495,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         <ImageLightbox
           src={zoomPhotoUrl}
           alt={`Photo from ${persona.name}`}
+          onSetAsDp={() => {
+            void setUserPersonaDp(userId, persona.id, zoomPhotoUrl);
+          }}
           onClose={() => setZoomPhotoUrl(null)}
         />
       )}

@@ -1,4 +1,4 @@
-export type Gender = 'woman' | 'man' | 'non_binary' | 'prefer_not_to_say';
+export type Gender = 'woman' | 'man' | 'trans' | 'non_binary' | 'prefer_not_to_say';
 export type UserRole = 'user' | 'admin';
 export type ChatMode = 'censored' | 'private';
 export type GuardrailTrigger = 'none' | 'hard_block' | 'playful_deflect';
@@ -26,11 +26,12 @@ export interface Persona {
   avatar_emoji: string;
   avatar_url?: string;
   accent_color: string;
-  persona_gender: 'woman' | 'man' | 'non_binary';
+  persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
   target_user_genders: string[];
   traits: string[];
   opener_message?: string;
   recommended?: boolean;
+  is_custom?: boolean;
 }
 
 export interface ChatSummary {
@@ -96,8 +97,11 @@ export interface AiApiConfig {
   negative_prompt: string;
   negative_prompt_safe: string;
   negative_prompt_private: string;
+  prompt_append_safe: string;
+  prompt_append_private: string;
   include_persona: number;
   keep_face_same: number;
+  use_phi_beauty_ratio: number;
   custom_params_json: string;
   custom_headers_json: string;
   is_active: number;

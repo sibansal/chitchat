@@ -73,7 +73,8 @@ export const POSTGRES_SCHEMA_SQL = `
     traits_json TEXT NOT NULL,
     system_prompt TEXT NOT NULL,
     opener_message TEXT NOT NULL,
-    playful_deflections_json TEXT NOT NULL
+    playful_deflections_json TEXT NOT NULL,
+    created_by_user_id TEXT REFERENCES users(id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS chats (
@@ -137,8 +138,11 @@ export const POSTGRES_SCHEMA_SQL = `
     negative_prompt TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark',
     negative_prompt_safe TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit',
     negative_prompt_private TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs',
+    prompt_append_safe TEXT NOT NULL DEFAULT '',
+    prompt_append_private TEXT NOT NULL DEFAULT '',
     include_persona INTEGER NOT NULL DEFAULT 0,
     keep_face_same INTEGER NOT NULL DEFAULT 0,
+    use_phi_beauty_ratio INTEGER NOT NULL DEFAULT 0,
     custom_params_json TEXT NOT NULL DEFAULT '{}',
     custom_headers_json TEXT NOT NULL DEFAULT '{}',
     is_active INTEGER NOT NULL DEFAULT 0,
@@ -187,7 +191,11 @@ export async function ensureSchema(db: DbClient): Promise<void> {
   await db.exec(POSTGRES_SCHEMA_SQL);
   await db.exec("ALTER TABLE personalities ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';");
   await db.exec("ALTER TABLE personalities ADD COLUMN IF NOT EXISTS face_description TEXT NOT NULL DEFAULT '';");
+  await db.exec('ALTER TABLE personalities ADD COLUMN IF NOT EXISTS created_by_user_id TEXT REFERENCES users(id) ON DELETE CASCADE;');
   await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS negative_prompt_safe TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit';");
   await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS negative_prompt_private TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs';");
+  await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS prompt_append_safe TEXT NOT NULL DEFAULT '';");
+  await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS prompt_append_private TEXT NOT NULL DEFAULT '';");
   await db.exec('ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS keep_face_same INTEGER NOT NULL DEFAULT 0;');
+  await db.exec('ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS use_phi_beauty_ratio INTEGER NOT NULL DEFAULT 0;');
 }

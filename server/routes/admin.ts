@@ -71,8 +71,11 @@ const apiConfigSchema = z.object({
     .string()
     .max(1000)
     .default('blurry, low quality, deformed, watermark, extra limbs'),
+  prompt_append_safe: z.string().max(1000).default(''),
+  prompt_append_private: z.string().max(1000).default(''),
   include_persona: z.boolean().default(false),
   keep_face_same: z.boolean().default(false),
+  use_phi_beauty_ratio: z.boolean().default(false),
   custom_params_json: jsonObjectString.default('{}'),
   custom_headers_json: jsonObjectString.default('{}'),
   is_active: z.boolean().default(false),
@@ -85,7 +88,7 @@ const updateUserSchema = z.object({
   is_active: z.boolean().optional(),
   token_quota: z.number().int().min(0).max(100000000).optional(),
   image_credits_quota: z.number().int().min(0).max(100000).optional(),
-  gender: z.enum(['woman', 'man', 'non_binary', 'prefer_not_to_say']).optional(),
+  gender: z.enum(['woman', 'man', 'trans', 'non_binary', 'prefer_not_to_say']).optional(),
 });
 
 const adminCreateTokenSchema = z.object({
@@ -96,7 +99,7 @@ const adminCreateTokenSchema = z.object({
 const guardrailTestSchema = z.object({
   text: z.string().min(1),
   mode: z.enum(['censored', 'private']),
-  gender: z.enum(['woman', 'man', 'non_binary', 'prefer_not_to_say']),
+  gender: z.enum(['woman', 'man', 'trans', 'non_binary', 'prefer_not_to_say']),
   persona_id: z.string().optional(),
 });
 
@@ -131,8 +134,10 @@ export function createAdminRouter(db: DbClient): Router {
         id, name, kind, provider_type, base_url, endpoint_path, api_key, model,
         temperature, max_tokens, width, height, steps, cfg_scale,
         negative_prompt, negative_prompt_safe, negative_prompt_private,
-        include_persona, keep_face_same, custom_params_json, custom_headers_json, is_active, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
+        prompt_append_safe, prompt_append_private,
+        include_persona, keep_face_same, use_phi_beauty_ratio,
+        custom_params_json, custom_headers_json, is_active, created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)`,
       [
         id,
         data.name,
@@ -151,8 +156,11 @@ export function createAdminRouter(db: DbClient): Router {
         data.negative_prompt,
         data.negative_prompt_safe,
         data.negative_prompt_private,
+        data.prompt_append_safe,
+        data.prompt_append_private,
         data.include_persona ? 1 : 0,
         data.keep_face_same ? 1 : 0,
+        data.use_phi_beauty_ratio ? 1 : 0,
         data.custom_params_json,
         data.custom_headers_json,
         data.is_active ? 1 : 0,
@@ -206,13 +214,16 @@ export function createAdminRouter(db: DbClient): Router {
         negative_prompt = $14,
         negative_prompt_safe = $15,
         negative_prompt_private = $16,
-        include_persona = $17,
-        keep_face_same = $18,
-        custom_params_json = $19,
-        custom_headers_json = $20,
-        is_active = $21,
-        updated_at = $22
-      WHERE id = $23`,
+        prompt_append_safe = $17,
+        prompt_append_private = $18,
+        include_persona = $19,
+        keep_face_same = $20,
+        use_phi_beauty_ratio = $21,
+        custom_params_json = $22,
+        custom_headers_json = $23,
+        is_active = $24,
+        updated_at = $25
+      WHERE id = $26`,
       [
         patch.name ?? existing.name,
         nextKind,
@@ -230,6 +241,8 @@ export function createAdminRouter(db: DbClient): Router {
         patch.negative_prompt ?? existing.negative_prompt,
         patch.negative_prompt_safe ?? existing.negative_prompt_safe,
         patch.negative_prompt_private ?? existing.negative_prompt_private,
+        patch.prompt_append_safe ?? existing.prompt_append_safe,
+        patch.prompt_append_private ?? existing.prompt_append_private,
         patch.include_persona !== undefined
           ? patch.include_persona
             ? 1
@@ -240,6 +253,11 @@ export function createAdminRouter(db: DbClient): Router {
             ? 1
             : 0
           : existing.keep_face_same,
+        patch.use_phi_beauty_ratio !== undefined
+          ? patch.use_phi_beauty_ratio
+            ? 1
+            : 0
+          : existing.use_phi_beauty_ratio,
         patch.custom_params_json ?? existing.custom_params_json,
         patch.custom_headers_json ?? existing.custom_headers_json,
         nextActive,

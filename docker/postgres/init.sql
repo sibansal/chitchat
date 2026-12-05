@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS personalities (
   traits_json TEXT NOT NULL,
   system_prompt TEXT NOT NULL,
   opener_message TEXT NOT NULL,
-  playful_deflections_json TEXT NOT NULL
+  playful_deflections_json TEXT NOT NULL,
+  created_by_user_id TEXT REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS chats (
@@ -124,8 +125,11 @@ CREATE TABLE IF NOT EXISTS ai_api_configs (
   negative_prompt TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark',
   negative_prompt_safe TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit',
   negative_prompt_private TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs',
+  prompt_append_safe TEXT NOT NULL DEFAULT '',
+  prompt_append_private TEXT NOT NULL DEFAULT '',
   include_persona INTEGER NOT NULL DEFAULT 0,
   keep_face_same INTEGER NOT NULL DEFAULT 0,
+  use_phi_beauty_ratio INTEGER NOT NULL DEFAULT 0,
   custom_params_json TEXT NOT NULL DEFAULT '{}',
   custom_headers_json TEXT NOT NULL DEFAULT '{}',
   is_active INTEGER NOT NULL DEFAULT 0,

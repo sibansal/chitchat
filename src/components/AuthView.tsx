@@ -8,10 +8,11 @@ interface AuthViewProps {
 }
 
 const GENDER_OPTIONS: Array<{ value: Gender; label: string; hint: string }> = [
-  { value: 'woman', label: 'Woman', hint: 'Curates personas & banter tailored for women' },
-  { value: 'man', label: 'Man', hint: 'Curates personas & banter tailored for men' },
-  { value: 'non_binary', label: 'Non-binary', hint: 'Curates inclusive personas & banter' },
-  { value: 'prefer_not_to_say', label: 'Prefer not to say', hint: 'Shows the full persona roster' },
+  { value: 'woman', label: 'Woman', hint: 'Matches men by default (or anyone)' },
+  { value: 'man', label: 'Man', hint: 'Matches women by default (or anyone)' },
+  { value: 'trans', label: 'Trans', hint: 'Shows men by default (or anyone)' },
+  { value: 'non_binary', label: 'Non-binary', hint: 'Shows all personalities' },
+  { value: 'prefer_not_to_say', label: 'Prefer not to say', hint: 'Shows all personalities' },
 ];
 
 export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {

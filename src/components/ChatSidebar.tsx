@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Lock,
   LogOut,
@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ChatSummary, Gender, User } from '../types';
+import { getUserPersonaDp, subscribeDpUpdates } from '../utils/dpCache';
 import { PersonaAvatar } from './PersonaAvatar';
 
 interface ChatSidebarProps {
@@ -41,6 +42,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onOpenAdmin,
   onLogout,
 }) => {
+  const [, setDpTick] = useState(0);
+
+  useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
+
   const tokenPct = Math.min(100, Math.round((user.tokens_used / Math.max(1, user.token_quota)) * 100));
   const imgPct = Math.min(
     100,
@@ -109,7 +114,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <PersonaAvatar
                     name={chat.persona_name}
-                    avatarUrl={chat.persona_avatar_url}
+                    avatarUrl={getUserPersonaDp(user.id, chat.persona_id) ?? chat.persona_avatar_url}
                     avatarEmoji={chat.persona_avatar}
                     accentColor={chat.persona_color}
                     sizeClass="w-10 h-10"
@@ -185,6 +190,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           >
             <option value="woman">Woman</option>
             <option value="man">Man</option>
+            <option value="trans">Trans</option>
             <option value="non_binary">Non-binary</option>
             <option value="prefer_not_to_say">Prefer not to say</option>
           </select>

@@ -216,8 +216,11 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
         steps: 24,
         negative_prompt_safe: 'blurry, safe-filter-block, nsfw',
         negative_prompt_private: 'blurry, private-only-neg',
+        prompt_append_safe: 'soft daylight, casual attire',
+        prompt_append_private: 'moody cinematic glow',
         include_persona: true,
         keep_face_same: true,
+        use_phi_beauty_ratio: true,
         custom_params_json: '{"sampler_name":"UniPC"}',
         is_active: true,
       });
@@ -272,6 +275,8 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(capturedSafeImgBody.negative_prompt).toBe('blurry, safe-filter-block, nsfw');
     expect(String(capturedSafeImgBody.prompt)).toContain('Aanya Sharma');
     expect(String(capturedSafeImgBody.prompt)).toContain('consistent facial identity');
+    expect(String(capturedSafeImgBody.prompt)).toContain('phi 1.618 golden ratio');
+    expect(String(capturedSafeImgBody.prompt)).toContain('soft daylight, casual attire');
 
     // 5. Switch to private chat and verify negative_prompt_private is used
     const privateChatRes = await request(app)
@@ -295,6 +300,7 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .send({ prompt: 'midnight balcony view' });
     expect(privateImgRes.status).toBe(200);
     expect(capturedPrivateImgBody.negative_prompt).toBe('blurry, private-only-neg');
+    expect(String(capturedPrivateImgBody.prompt)).toContain('moody cinematic glow');
 
     // 6. Verify progress polling returns blurred preview when Draw Things supports it
     globalThis.fetch = vi.fn().mockResolvedValue(
@@ -311,6 +317,65 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(progRes.body.supported).toBe(true);
     expect(progRes.body.progress).toBe(48);
     expect(progRes.body.previewDataUrl).toBe('data:image/png;base64,cHJldmlldw==');
+
+    await db.close();
+  });
+
+  it('matches gender rules (man->woman, woman->man, trans->man) and allows custom user personas', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const transReg = await request(app).post('/api/auth/register').send({
+      username: 'samira',
+      email: 'samira@example.com',
+      password: 'password123',
+      display_name: 'Samira',
+      gender: 'trans',
+    });
+    expect(transReg.status).toBe(201);
+    const transToken = transReg.body.token as string;
+
+    // Trans user sees men by default
+    const transMatched = await request(app)
+      .get('/api/personas?onlyRecommended=true')
+      .set('Authorization', `Bearer ${transToken}`);
+    expect(transMatched.status).toBe(200);
+    expect(transMatched.body.personas.length).toBeGreaterThan(0);
+    expect(
+      transMatched.body.personas.every((p: { persona_gender: string }) => p.persona_gender === 'man')
+    ).toBe(true);
+
+    // Can also view all personas (anyone)
+    const transAll = await request(app)
+      .get('/api/personas?onlyRecommended=false')
+      .set('Authorization', `Bearer ${transToken}`);
+    expect(transAll.body.personas.some((p: { persona_gender: string }) => p.persona_gender === 'woman')).toBe(true);
+
+    // User creates a custom personality
+    const customRes = await request(app)
+      .post('/api/personas')
+      .set('Authorization', `Bearer ${transToken}`)
+      .send({
+        name: 'Karan Mehta',
+        persona_gender: 'man',
+        tagline: 'Chandigarh road-trip storyteller',
+        bio: 'Drives into the hills on weekends and plays acoustic indie.',
+        traits: ['Chandigarh', 'Warm'],
+      });
+    expect(customRes.status).toBe(201);
+    expect(customRes.body.persona.is_custom).toBe(true);
+    const customId = customRes.body.persona.id as string;
+
+    // Custom persona is visible to creator and can be deleted by creator
+    const listAfterCreate = await request(app)
+      .get('/api/personas?onlyRecommended=true')
+      .set('Authorization', `Bearer ${transToken}`);
+    expect(listAfterCreate.body.personas.some((p: { id: string }) => p.id === customId)).toBe(true);
+
+    const delRes = await request(app)
+      .delete(`/api/personas/${customId}`)
+      .set('Authorization', `Bearer ${transToken}`);
+    expect(delRes.status).toBe(200);
 
     await db.close();
   });

@@ -37,13 +37,17 @@ If a user is in `censored` mode and asks for uncensored, NSFW, spicy, or explici
 - **For `woman`**: Flirty, playful wink (example: *"Easy there, gorgeous — somebody might read over our shoulder in public mode! Open a Private Chat if you want the unfiltered version of me."*).
 - **For `non_binary` / `prefer_not_to_say`**: Charming, witty tease (example: *"Ooh, bold energy! We are on the PG channel right now though — switch to Private Chat if you want to take the filter off."*).
 
-## 3. Gender-Based Persona Filtering and Random Picker
+## 3. Gender-Based Persona Matching and Custom Personas
 
-During sign-up (and in profile settings), the app asks the user for their gender.
-The persona picker uses this gender in two ways:
-1. **Recommended View (Default)**: Shows personas whose `target_user_genders` include the user's gender first.
-2. **All Personas Toggle**: Lets the user view the full roster at any time.
-3. **Random Pick Button**: Selects one random persona from the active filtered list and starts a chat.
+During sign-up (and in profile settings), the app asks the user for their gender (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`).
+The persona picker applies these default rules:
+1. `man` matches `woman` personas by default.
+2. `woman` matches `man` personas by default.
+3. `trans` shows `man` personas by default.
+4. `non_binary` and `prefer_not_to_say` show all personas.
+5. **Show Anyone Toggle**: Lets any user view and pick from the full roster.
+6. **Custom Personas**: Users can create and delete their own private custom personalities via `POST /api/personas` and `DELETE /api/personas/:id`.
+7. **Random Pick Button**: Selects one random persona from the active filtered list and starts a chat.
 
 ## 4. Seeded AI Personas (India-Based with Portrait Photos)
 

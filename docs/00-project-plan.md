@@ -48,6 +48,6 @@ This document records the project plan, scope, and implementation status.
 - [x] Uncensored request inside `censored` chat triggers a playful, gender-tailored response.
 - [x] Private chat mode permits mature creative chat inside hard safety limits.
 - [x] Admin panel manages multiple Chat and Image API configs, sizes, custom params, tokens, and guardrails.
-- [x] All 10 Vitest tests pass and Vite + TypeScript production build succeeds.
+- [x] All 11 Vitest tests pass and Vite + TypeScript production build succeeds.
 - [x] Docker Compose builds and deploys `postgres`, `db-seed`, and `app` containers locally.
-- [x] India-based personas show AI portrait photos and auto-remember facts in mobile-first UI.
+- [x] India-based personas show AI portrait photos, auto-remember facts, allow custom user personas, and cache 1st generated photo as per-user DP.

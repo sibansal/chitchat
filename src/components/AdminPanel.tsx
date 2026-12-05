@@ -58,8 +58,11 @@ function emptyConfigForm(kind: ApiConfigKind): SaveApiConfigPayload {
       negative_prompt: '',
       negative_prompt_safe: '',
       negative_prompt_private: '',
+      prompt_append_safe: '',
+      prompt_append_private: '',
       include_persona: false,
       keep_face_same: false,
+      use_phi_beauty_ratio: false,
       custom_params_json: '{}',
       custom_headers_json: '{}',
       is_active: false,
@@ -83,8 +86,11 @@ function emptyConfigForm(kind: ApiConfigKind): SaveApiConfigPayload {
     negative_prompt_safe:
       'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit',
     negative_prompt_private: 'blurry, low quality, deformed, watermark, extra limbs',
+    prompt_append_safe: '',
+    prompt_append_private: '',
     include_persona: true,
     keep_face_same: true,
+    use_phi_beauty_ratio: false,
     custom_params_json: '{}',
     custom_headers_json: '{}',
     is_active: false,
@@ -109,8 +115,11 @@ function configToForm(c: AiApiConfig): SaveApiConfigPayload {
     negative_prompt: c.negative_prompt,
     negative_prompt_safe: c.negative_prompt_safe,
     negative_prompt_private: c.negative_prompt_private,
+    prompt_append_safe: c.prompt_append_safe,
+    prompt_append_private: c.prompt_append_private,
     include_persona: c.include_persona === 1,
     keep_face_same: c.keep_face_same === 1,
+    use_phi_beauty_ratio: c.use_phi_beauty_ratio === 1,
     custom_params_json: c.custom_params_json,
     custom_headers_json: c.custom_headers_json,
     is_active: c.is_active === 1,
@@ -440,8 +449,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                           {c.kind === 'image' && (
                             <div className="text-[10px] text-slate-500 mt-0.5">
                               {c.width}x{c.height} • Steps {c.steps} • Persona:{' '}
-                              {c.include_persona === 1 ? 'On' : 'Off'} • Face Lock:{' '}
-                              {c.keep_face_same === 1 ? 'On' : 'Off'}
+                              {c.include_persona === 1 ? 'On' : 'Off'} • Face:{' '}
+                              {c.keep_face_same === 1 ? 'On' : 'Off'} • Phi:{' '}
+                              {c.use_phi_beauty_ratio === 1 ? 'On' : 'Off'}
                             </div>
                           )}
                         </div>
@@ -692,6 +702,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs text-slate-400 mb-1">
+                        Safe Chat Prompt Append (Censored)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.prompt_append_safe}
+                        onChange={(e) =>
+                          setForm({ ...form, prompt_append_safe: e.target.value })
+                        }
+                        placeholder="e.g. candid natural light, modest casual outfit"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">
+                        NSFW / Private Chat Prompt Append
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.prompt_append_private}
+                        onChange={(e) =>
+                          setForm({ ...form, prompt_append_private: e.target.value })
+                        }
+                        placeholder="e.g. moody intimate lighting, cinematic portrait"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">
                         Safe Chat Negative Prompt (Censored Mode)
                       </label>
                       <textarea
@@ -736,6 +777,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         className="rounded border-slate-700 bg-slate-950"
                       />
                       Keep Face Same (Consistent Identity)
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.use_phi_beauty_ratio}
+                        onChange={(e) =>
+                          setForm({ ...form, use_phi_beauty_ratio: e.target.checked })
+                        }
+                        className="rounded border-slate-700 bg-slate-950"
+                      />
+                      Apply Phi 1.618 Beauty Ratio to Face
                     </label>
                   </div>
                 </div>
@@ -1052,6 +1104,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                 >
                   <option value="man">User Gender: Man</option>
                   <option value="woman">User Gender: Woman</option>
+                  <option value="trans">User Gender: Trans</option>
                   <option value="non_binary">User Gender: Non-binary</option>
                   <option value="prefer_not_to_say">User Gender: Unspecified</option>
                 </select>
