@@ -169,7 +169,7 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     await db.close();
   });
 
-  it('supports multiple stored chat/image configs, custom params, configurable image sizes, and persona enrichment', async () => {
+  it('restricts AI config selection to Admin and applies safe/private negative prompts and keep-face-same', async () => {
     const db = createTestDb();
     const app = await createApp(db);
 
@@ -183,7 +183,7 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .send({ identifier: 'alex', password: 'user1234' });
     const alexToken = userLogin.body.token as string;
 
-    // 1. Admin creates a generic chat config with custom params and headers
+    // 1. Admin creates and activates a generic chat config with custom params and headers
     const createChatCfg = await request(app)
       .post('/api/admin/configs')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -200,9 +200,8 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
         is_active: true,
       });
     expect(createChatCfg.status).toBe(201);
-    const chatCfgId = createChatCfg.body.config.id as string;
 
-    // 2. Admin creates a Draw Things config with custom size, custom params, and persona enrichment
+    // 2. Admin creates and activates a Draw Things config with safe/private negative prompts, persona, and keep_face_same
     const createImgCfg = await request(app)
       .post('/api/admin/configs')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -215,27 +214,21 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
         width: 1024,
         height: 576,
         steps: 24,
+        negative_prompt_safe: 'blurry, safe-filter-block, nsfw',
+        negative_prompt_private: 'blurry, private-only-neg',
         include_persona: true,
+        keep_face_same: true,
         custom_params_json: '{"sampler_name":"UniPC"}',
         is_active: true,
       });
     expect(createImgCfg.status).toBe(201);
-    const imgCfgId = createImgCfg.body.config.id as string;
-
-    // 3. Regular user lists configs without leaking secrets
-    const safeConfigsRes = await request(app)
-      .get('/api/chats/configs')
-      .set('Authorization', `Bearer ${alexToken}`);
-    expect(safeConfigsRes.status).toBe(200);
-    expect(safeConfigsRes.body.configs.some((c: { id: string }) => c.id === chatCfgId)).toBe(true);
-    expect(safeConfigsRes.body.configs[0].api_key).toBeUndefined();
 
     const chatsRes = await request(app)
       .get('/api/chats')
       .set('Authorization', `Bearer ${alexToken}`);
-    const chatId = chatsRes.body.chats[0].id as string;
+    const safeChatId = chatsRes.body.chats[0].id as string;
 
-    // 4. Verify generic chat API receives custom params, custom headers, and JSON response
+    // 3. Verify active chat config receives custom params and custom headers without user override
     let capturedChatBody: Record<string, unknown> = {};
     let capturedChatHeaders: Record<string, string> = {};
     globalThis.fetch = vi.fn(async (_url, init) => {
@@ -248,33 +241,60 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     }) as unknown as typeof fetch;
 
     const chatMsgRes = await request(app)
-      .post(`/api/chats/${chatId}/messages`)
+      .post(`/api/chats/${safeChatId}/messages`)
       .set('Authorization', `Bearer ${alexToken}`)
-      .send({ content: 'Testing generic chat config', config_id: chatCfgId });
+      .send({ content: 'Testing active admin chat config' });
     expect(chatMsgRes.status).toBe(200);
     expect(chatMsgRes.text).toContain('Hey from generic API!');
     expect(capturedChatBody.top_p).toBe(0.92);
     expect(capturedChatHeaders['X-Tenant']).toBe('chitchat');
 
-    // 5. Verify image API receives custom size, custom params, and persona context
-    let capturedImgBody: Record<string, unknown> = {};
+    // 4. Verify safe chat uses negative_prompt_safe, persona, keep_face_same, and hides prompt from user UI
+    let capturedSafeImgBody: Record<string, unknown> = {};
     globalThis.fetch = vi.fn(async (_url, init) => {
-      capturedImgBody = JSON.parse(String(init?.body ?? '{}'));
+      capturedSafeImgBody = JSON.parse(String(init?.body ?? '{}'));
       return new Response(JSON.stringify({ images: ['ZmFrZV9pbWc='] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
     }) as unknown as typeof fetch;
 
-    const imgRes = await request(app)
-      .post(`/api/chats/${chatId}/image`)
+    const safeImgRes = await request(app)
+      .post(`/api/chats/${safeChatId}/image`)
       .set('Authorization', `Bearer ${alexToken}`)
-      .send({ prompt: 'cafe window in rain', config_id: imgCfgId });
-    expect(imgRes.status).toBe(200);
-    expect(capturedImgBody.width).toBe(1024);
-    expect(capturedImgBody.height).toBe(576);
-    expect(capturedImgBody.sampler_name).toBe('UniPC');
-    expect(String(capturedImgBody.prompt)).toContain('Aanya Sharma');
+      .send({ prompt: 'cafe window in rain' });
+    expect(safeImgRes.status).toBe(200);
+    expect(safeImgRes.body.assistantMessage.content).toBe('Here you go!');
+    expect(safeImgRes.body.assistantMessage.image_prompt).toBeNull();
+    expect(capturedSafeImgBody.width).toBe(1024);
+    expect(capturedSafeImgBody.height).toBe(576);
+    expect(capturedSafeImgBody.sampler_name).toBe('UniPC');
+    expect(capturedSafeImgBody.negative_prompt).toBe('blurry, safe-filter-block, nsfw');
+    expect(String(capturedSafeImgBody.prompt)).toContain('Aanya Sharma');
+    expect(String(capturedSafeImgBody.prompt)).toContain('consistent facial identity');
+
+    // 5. Switch to private chat and verify negative_prompt_private is used
+    const privateChatRes = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ persona_id: 'aanya-sharma', mode: 'private' });
+    const privateChatId = privateChatRes.body.chat.id as string;
+
+    let capturedPrivateImgBody: Record<string, unknown> = {};
+    globalThis.fetch = vi.fn(async (_url, init) => {
+      capturedPrivateImgBody = JSON.parse(String(init?.body ?? '{}'));
+      return new Response(JSON.stringify({ images: ['ZmFrZV9pbWc='] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const privateImgRes = await request(app)
+      .post(`/api/chats/${privateChatId}/image`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ prompt: 'midnight balcony view' });
+    expect(privateImgRes.status).toBe(200);
+    expect(capturedPrivateImgBody.negative_prompt).toBe('blurry, private-only-neg');
 
     // 6. Verify progress polling returns blurred preview when Draw Things supports it
     globalThis.fetch = vi.fn().mockResolvedValue(
@@ -285,7 +305,7 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     ) as unknown as typeof fetch;
 
     const progRes = await request(app)
-      .get(`/api/chats/image-progress?config_id=${imgCfgId}`)
+      .get('/api/chats/image-progress')
       .set('Authorization', `Bearer ${alexToken}`);
     expect(progRes.status).toBe(200);
     expect(progRes.body.supported).toBe(true);

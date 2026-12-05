@@ -11,7 +11,6 @@ import type {
   LmStudioModel,
   Persona,
   PinnedFact,
-  SafeApiConfig,
   User,
 } from '../types';
 
@@ -101,13 +100,9 @@ export const personasApi = {
 };
 
 export const chatsApi = {
-  listConfigs() {
-    return apiFetch<{ configs: SafeApiConfig[] }>('/api/chats/configs');
-  },
-  getImageProgress(configId?: string) {
-    const query = configId ? `?config_id=${encodeURIComponent(configId)}` : '';
+  getImageProgress() {
     return apiFetch<{ supported: boolean; progress: number; previewDataUrl: string | null }>(
-      `/api/chats/image-progress${query}`
+      '/api/chats/image-progress'
     );
   },
   list() {
@@ -150,17 +145,7 @@ export const chatsApi = {
       body: JSON.stringify(payload),
     });
   },
-  generateImage(
-    chatId: string,
-    payload: {
-      prompt: string;
-      negative_prompt?: string;
-      config_id?: string;
-      width?: number;
-      height?: number;
-      send_persona?: boolean;
-    }
-  ) {
+  generateImage(chatId: string, prompt: string) {
     return apiFetch<{
       blocked: boolean;
       trigger?: GuardrailTrigger;
@@ -170,14 +155,13 @@ export const chatsApi = {
       creditsQuota?: number;
     }>(`/api/chats/${chatId}/image`, {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ prompt }),
     });
   },
   async streamMessage(
     chatId: string,
     content: string,
     handlers: {
-      configId?: string;
       onStart?: (data: { userMessageId: string; assistantMessageId: string }) => void;
       onDelta: (delta: string) => void;
       onDone: (data: {
@@ -196,7 +180,7 @@ export const chatsApi = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ content, config_id: handlers.configId }),
+      body: JSON.stringify({ content }),
     });
 
     if (!res.ok || !res.body) {
@@ -263,7 +247,10 @@ export interface SaveApiConfigPayload {
   steps: number;
   cfg_scale: number;
   negative_prompt: string;
+  negative_prompt_safe: string;
+  negative_prompt_private: string;
   include_persona: boolean;
+  keep_face_same: boolean;
   custom_params_json: string;
   custom_headers_json: string;
   is_active: boolean;

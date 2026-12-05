@@ -2,12 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { chatsApi } from '../api/client';
 
-interface ImageLoadingCardProps {
-  prompt: string;
-  configId?: string;
-}
-
-export const ImageLoadingCard: React.FC<ImageLoadingCardProps> = ({ prompt, configId }) => {
+export const ImageLoadingCard: React.FC = () => {
   const [progress, setProgress] = useState(8);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [liveSupported, setLiveSupported] = useState(false);
@@ -25,7 +20,7 @@ export const ImageLoadingCard: React.FC<ImageLoadingCardProps> = ({ prompt, conf
 
     const pollTimer = window.setInterval(async () => {
       try {
-        const res = await chatsApi.getImageProgress(configId);
+        const res = await chatsApi.getImageProgress();
         if (!active) return;
         if (res.supported) {
           setLiveSupported(true);
@@ -37,7 +32,7 @@ export const ImageLoadingCard: React.FC<ImageLoadingCardProps> = ({ prompt, conf
           }
         }
       } catch {
-        // Keep simple GIF fallback when progress endpoint is unsupported.
+        // Keep simple GIF fallback when live preview is unavailable.
       }
     }, 750);
 
@@ -46,26 +41,26 @@ export const ImageLoadingCard: React.FC<ImageLoadingCardProps> = ({ prompt, conf
       window.clearInterval(fallbackTimer);
       window.clearInterval(pollTimer);
     };
-  }, [configId, liveSupported]);
+  }, [liveSupported]);
 
   // Smoothly reduce blur as real progress approaches 100%.
   const blurPx = previewUrl ? Math.max(2, Math.round(14 - (progress / 100) * 12)) : 0;
 
   return (
-    <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-800 p-3 shadow-lg">
-      <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 aspect-[16/10] flex items-center justify-center">
+    <div className="w-full max-w-xs sm:max-w-sm rounded-2xl bg-slate-900 border border-slate-800 p-2.5 shadow-lg">
+      <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 aspect-[4/3] flex items-center justify-center">
         {previewUrl ? (
           <img
             src={previewUrl}
-            alt="Generating preview"
+            alt="Sending photo"
             className="w-full h-full object-cover transition-all duration-300"
             style={{ filter: `blur(${blurPx}px)`, transform: 'scale(1.04)' }}
           />
         ) : (
           <img
             src="/loading-image.gif"
-            alt="Loading image"
-            className="w-40 h-24 object-contain"
+            alt="Sending photo"
+            className="w-36 h-24 object-contain"
           />
         )}
 
@@ -73,7 +68,7 @@ export const ImageLoadingCard: React.FC<ImageLoadingCardProps> = ({ prompt, conf
           <div className="flex items-center justify-between text-[11px] text-slate-200 mb-1.5">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <ImageIcon className="w-3.5 h-3.5 text-fuchsia-400" />
-              {previewUrl ? 'Live preview' : 'Creating image...'}
+              Sending photo...
             </span>
             <span className="font-mono text-slate-300">{progress}%</span>
           </div>
@@ -85,8 +80,6 @@ export const ImageLoadingCard: React.FC<ImageLoadingCardProps> = ({ prompt, conf
           </div>
         </div>
       </div>
-
-      <div className="mt-2 text-[11px] text-slate-400 truncate">Prompt: {prompt}</div>
     </div>
   );
 };

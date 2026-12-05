@@ -4,8 +4,8 @@ This document defines multi-provider Chat and Image API integrations stored in `
 
 ## 1. Multi-Config Provider Registry
 
-Admins create and store multiple `chat` and `image` API configurations in PostgreSQL (`ai_api_configs`).
-Users pick any saved configuration in the chat composer or use the active default configuration.
+Admins create, store, and activate multiple `chat` and `image` API configurations in PostgreSQL (`ai_api_configs`).
+Only admins view or change API settings; regular users chat and request photos with zero exposed API settings or prompts.
 
 Supported `provider_type` values:
 - `lmstudio`: LM Studio native and OpenAI-compatible chat API.
@@ -36,13 +36,14 @@ Send `POST <base_url><endpoint_path>` (default `/v1/chat/completions`) with:
 - Send `GET <base_url>/` with a 4-second timeout.
 
 ### Create Image
-Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Things, `/v1/images/generations` for generic image APIs) with:
-- Configurable `width` and `height` (from config defaults or per-request selector in Chat).
-- `steps`, `cfg_scale`, `negative_prompt`, optional `model`, and `...custom_params_json`.
-- If `include_persona` (`send_persona`) is enabled, the prompt includes the active chatbot persona (`name`, `persona_gender`, `tagline`), and `generic_image` payloads also receive a `persona` JSON object.
-- In `censored` mode, the backend appends `nsfw, nude, explicit` to `negative_prompt`.
+Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Things, `/v1/images/generations` for generic image APIs) using the active Admin config:
+- Configurable `width` and `height` set by the admin.
+- `steps`, `cfg_scale`, optional `model`, and `...custom_params_json`.
+- Uses `negative_prompt_safe` in `censored` mode and `negative_prompt_private` in `private` mode.
+- If `include_persona` is enabled, the prompt includes the active chatbot persona (`name`, `persona_gender`, `tagline`).
+- If `keep_face_same` is enabled, the prompt adds `persona.face_description` and identity cues, and `generic_image` payloads also include `keep_face_same: true` and `face_reference_base64`.
 
 ### Live Preview Progress Polling
-- During image generation, the frontend polls `GET /api/chats/image-progress?config_id=...`.
+- During image generation, the frontend polls `GET /api/chats/image-progress`.
 - The backend queries `GET <base_url>/sdapi/v1/progress?skip_current_image=false`.
 - If the server returns `current_image` and `progress`, the UI renders a blurred live preview image that clears as progress rises.

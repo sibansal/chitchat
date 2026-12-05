@@ -56,7 +56,10 @@ function emptyConfigForm(kind: ApiConfigKind): SaveApiConfigPayload {
       steps: 20,
       cfg_scale: 7.0,
       negative_prompt: '',
+      negative_prompt_safe: '',
+      negative_prompt_private: '',
       include_persona: false,
+      keep_face_same: false,
       custom_params_json: '{}',
       custom_headers_json: '{}',
       is_active: false,
@@ -77,7 +80,11 @@ function emptyConfigForm(kind: ApiConfigKind): SaveApiConfigPayload {
     steps: 20,
     cfg_scale: 7.0,
     negative_prompt: 'blurry, low quality, deformed, watermark',
-    include_persona: false,
+    negative_prompt_safe:
+      'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit',
+    negative_prompt_private: 'blurry, low quality, deformed, watermark, extra limbs',
+    include_persona: true,
+    keep_face_same: true,
     custom_params_json: '{}',
     custom_headers_json: '{}',
     is_active: false,
@@ -100,7 +107,10 @@ function configToForm(c: AiApiConfig): SaveApiConfigPayload {
     steps: c.steps,
     cfg_scale: c.cfg_scale,
     negative_prompt: c.negative_prompt,
+    negative_prompt_safe: c.negative_prompt_safe,
+    negative_prompt_private: c.negative_prompt_private,
     include_persona: c.include_persona === 1,
+    keep_face_same: c.keep_face_same === 1,
     custom_params_json: c.custom_params_json,
     custom_headers_json: c.custom_headers_json,
     is_active: c.is_active === 1,
@@ -430,7 +440,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                           {c.kind === 'image' && (
                             <div className="text-[10px] text-slate-500 mt-0.5">
                               {c.width}x{c.height} • Steps {c.steps} • Persona:{' '}
-                              {c.include_persona === 1 ? 'On' : 'Off'}
+                              {c.include_persona === 1 ? 'On' : 'Off'} • Face Lock:{' '}
+                              {c.keep_face_same === 1 ? 'On' : 'Off'}
                             </div>
                           )}
                         </div>
@@ -678,25 +689,55 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Negative Prompt</label>
-                    <input
-                      type="text"
-                      value={form.negative_prompt}
-                      onChange={(e) => setForm({ ...form, negative_prompt: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">
+                        Safe Chat Negative Prompt (Censored Mode)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.negative_prompt_safe}
+                        onChange={(e) =>
+                          setForm({ ...form, negative_prompt_safe: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">
+                        Private Chat Negative Prompt (Private Mode)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.negative_prompt_private}
+                        onChange={(e) =>
+                          setForm({ ...form, negative_prompt_private: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      />
+                    </div>
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-1">
-                    <input
-                      type="checkbox"
-                      checked={form.include_persona}
-                      onChange={(e) => setForm({ ...form, include_persona: e.target.checked })}
-                      className="rounded border-slate-700 bg-slate-950"
-                    />
-                    Send active chatbot persona details with image requests
-                  </label>
+                  <div className="flex flex-wrap gap-4 pt-1">
+                    <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.include_persona}
+                        onChange={(e) => setForm({ ...form, include_persona: e.target.checked })}
+                        className="rounded border-slate-700 bg-slate-950"
+                      />
+                      Allow Persona in Image API
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.keep_face_same}
+                        onChange={(e) => setForm({ ...form, keep_face_same: e.target.checked })}
+                        className="rounded border-slate-700 bg-slate-950"
+                      />
+                      Keep Face Same (Consistent Identity)
+                    </label>
+                  </div>
                 </div>
               )}
 

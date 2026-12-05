@@ -1,8 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { AiApiConfig, ChatMode, PersonaRecord } from '../types.js';
 import { buildApiHeaders, buildEndpointUrl, parseJsonObject } from '../utils/httpConfig.js';
 
 function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
+}
+
+function loadPersonaAvatarBase64(avatarUrl: string): string | null {
+  if (!avatarUrl || !avatarUrl.startsWith('/avatars/')) return null;
+  const localPath = path.resolve(process.cwd(), 'public', avatarUrl.replace(/^\/+/, ''));
+  try {
+    if (fs.existsSync(localPath)) {
+      return fs.readFileSync(localPath).toString('base64');
+    }
+  } catch {
+    // Ignore missing or unreadable local avatar files.
+  }
+  return null;
 }
 
 /** Check whether the configured Draw Things or generic image HTTP server is reachable. */
@@ -70,22 +85,18 @@ export async function fetchImageGenerationProgress(apiConfig: AiApiConfig): Prom
   }
 }
 
-/** Generate an image via Draw Things or any generic image REST API. */
+/** Generate an image using Admin-configured Draw Things or generic image REST API settings. */
 export async function generateConfiguredImage(params: {
   apiConfig: AiApiConfig;
   prompt: string;
   mode: ChatMode;
-  negativePrompt?: string;
-  width?: number;
-  height?: number;
   persona?: PersonaRecord;
-  sendPersona?: boolean;
 }): Promise<{
   imageDataUrl: string;
   prompt: string;
   model: string;
 }> {
-  const { apiConfig, prompt, mode, negativePrompt, width, height, persona, sendPersona } = params;
+  const { apiConfig, prompt, mode, persona } = params;
   const defaultPath =
     apiConfig.provider_type === 'drawthings' ? '/sdapi/v1/txt2img' : '/v1/images/generations';
   const endpointUrl = buildEndpointUrl(
@@ -95,28 +106,40 @@ export async function generateConfiguredImage(params: {
   const headers = buildApiHeaders(apiConfig.api_key, apiConfig.custom_headers_json);
   const customParams = parseJsonObject(apiConfig.custom_params_json);
 
-  const shouldUsePersona = sendPersona ?? apiConfig.include_persona === 1;
-  const finalPrompt =
-    shouldUsePersona && persona
-      ? `${prompt.trim()}, featuring ${persona.name} (${persona.persona_gender}, ${persona.tagline})`
-      : prompt.trim();
+  const shouldUsePersona = apiConfig.include_persona === 1 && Boolean(persona);
+  const shouldKeepFaceSame = apiConfig.keep_face_same === 1 && Boolean(persona);
 
-  const baseNeg =
-    negativePrompt?.trim() ||
+  const promptParts = [prompt.trim()];
+  if (shouldUsePersona && persona) {
+    promptParts.push(`featuring ${persona.name} (${persona.persona_gender}, ${persona.tagline})`);
+  }
+  if (shouldKeepFaceSame && persona) {
+    const faceDesc = persona.face_description.trim();
+    if (faceDesc) {
+      promptParts.push(faceDesc);
+    }
+    promptParts.push('same person, consistent facial identity, identical face');
+  }
+  const finalPrompt = promptParts.join(', ');
+
+  const modeNegative =
+    mode === 'censored'
+      ? apiConfig.negative_prompt_safe.trim()
+      : apiConfig.negative_prompt_private.trim();
+  const finalNegative =
+    modeNegative ||
     apiConfig.negative_prompt.trim() ||
-    'blurry, low quality, deformed, watermark';
-  const finalNegative = mode === 'censored' ? `${baseNeg}, nsfw, nude, explicit` : baseNeg;
-
-  const targetWidth = width ?? apiConfig.width;
-  const targetHeight = height ?? apiConfig.height;
+    (mode === 'censored'
+      ? 'blurry, low quality, deformed, watermark, nsfw, nude, explicit'
+      : 'blurry, low quality, deformed, watermark');
 
   const body: Record<string, unknown> =
     apiConfig.provider_type === 'drawthings'
       ? {
           prompt: finalPrompt,
           negative_prompt: finalNegative,
-          width: targetWidth,
-          height: targetHeight,
+          width: apiConfig.width,
+          height: apiConfig.height,
           steps: apiConfig.steps,
           cfg_scale: apiConfig.cfg_scale,
           seed: -1,
@@ -126,11 +149,12 @@ export async function generateConfiguredImage(params: {
       : {
           prompt: finalPrompt,
           negative_prompt: finalNegative,
-          width: targetWidth,
-          height: targetHeight,
-          size: `${targetWidth}x${targetHeight}`,
+          width: apiConfig.width,
+          height: apiConfig.height,
+          size: `${apiConfig.width}x${apiConfig.height}`,
           steps: apiConfig.steps,
           cfg_scale: apiConfig.cfg_scale,
+          keep_face_same: shouldKeepFaceSame,
           ...(apiConfig.model.trim() ? { model: apiConfig.model.trim() } : {}),
           ...(shouldUsePersona && persona
             ? {
@@ -139,7 +163,13 @@ export async function generateConfiguredImage(params: {
                   name: persona.name,
                   gender: persona.persona_gender,
                   tagline: persona.tagline,
+                  face_description: persona.face_description,
                 },
+              }
+            : {}),
+          ...(shouldKeepFaceSame && persona
+            ? {
+                face_reference_base64: loadPersonaAvatarBase64(persona.avatar_url),
               }
             : {}),
           ...customParams,

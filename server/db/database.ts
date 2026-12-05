@@ -66,6 +66,7 @@ export const POSTGRES_SCHEMA_SQL = `
     bio TEXT NOT NULL,
     avatar_emoji TEXT NOT NULL,
     avatar_url TEXT NOT NULL DEFAULT '',
+    face_description TEXT NOT NULL DEFAULT '',
     accent_color TEXT NOT NULL,
     persona_gender TEXT NOT NULL,
     target_user_genders TEXT NOT NULL,
@@ -134,7 +135,10 @@ export const POSTGRES_SCHEMA_SQL = `
     steps INTEGER NOT NULL DEFAULT 20,
     cfg_scale DOUBLE PRECISION NOT NULL DEFAULT 7.0,
     negative_prompt TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark',
+    negative_prompt_safe TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit',
+    negative_prompt_private TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs',
     include_persona INTEGER NOT NULL DEFAULT 0,
+    keep_face_same INTEGER NOT NULL DEFAULT 0,
     custom_params_json TEXT NOT NULL DEFAULT '{}',
     custom_headers_json TEXT NOT NULL DEFAULT '{}',
     is_active INTEGER NOT NULL DEFAULT 0,
@@ -182,4 +186,8 @@ export function createPostgresDb(connectionString: string): DbClient {
 export async function ensureSchema(db: DbClient): Promise<void> {
   await db.exec(POSTGRES_SCHEMA_SQL);
   await db.exec("ALTER TABLE personalities ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';");
+  await db.exec("ALTER TABLE personalities ADD COLUMN IF NOT EXISTS face_description TEXT NOT NULL DEFAULT '';");
+  await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS negative_prompt_safe TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit';");
+  await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS negative_prompt_private TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs';");
+  await db.exec('ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS keep_face_same INTEGER NOT NULL DEFAULT 0;');
 }

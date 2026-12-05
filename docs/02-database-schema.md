@@ -65,8 +65,11 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `height` (INTEGER): Output image height in pixels.
 - `steps` (INTEGER): Inference steps for image configs.
 - `cfg_scale` (DOUBLE PRECISION): Guidance scale for image configs.
-- `negative_prompt` (TEXT): Default negative prompt for image configs.
+- `negative_prompt` (TEXT): Fallback negative prompt for image configs.
+- `negative_prompt_safe` (TEXT): Negative prompt used in `censored` chat mode.
+- `negative_prompt_private` (TEXT): Negative prompt used in `private` chat mode.
 - `include_persona` (INTEGER): `1` to send active chatbot persona with image requests, `0` otherwise.
+- `keep_face_same` (INTEGER): `1` to inject persona facial description and reference identity, `0` otherwise.
 - `custom_params_json` (TEXT): JSON object of extra body fields merged into API payloads.
 - `custom_headers_json` (TEXT): JSON object of extra HTTP headers.
 - `is_active` (INTEGER): `1` for the active default config of that `kind`.
@@ -97,6 +100,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `bio` (TEXT): Character background.
 - `avatar_emoji` (TEXT): Fallback badge icon.
 - `avatar_url` (TEXT): Path to AI portrait photo (example: `/avatars/aanya-sharma.jpg`).
+- `face_description` (TEXT): Consistent physical and facial description used when `keep_face_same` is enabled.
 - `accent_color` (TEXT): Hex color for UI styling.
 - `persona_gender` (TEXT): `woman`, `man`, or `non_binary`.
 - `target_user_genders` (TEXT): JSON array of recommended user genders.

@@ -1,6 +1,6 @@
 # Frontend Views and Image Loader
 
-This document defines the mobile-first user interface screens and the simple image loading card.
+This document defines the mobile-first user interface screens, photo lightbox, and image loading card.
 
 ## 1. Mobile-First Layout and Core Screens
 
@@ -17,20 +17,24 @@ All screens use `100dvh` height, touch-friendly controls, and safe-area bottom p
 3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx`)**:
    - On mobile, `ChatSidebar` opens as a slide-over drawer from the header menu button.
    - On desktop (`md:` and up), `ChatSidebar` stays pinned on the left.
-   - Composer lets the user switch between `Chat` and `Image` modes, pick any stored Chat or Image API config, pick image size, and toggle **Persona** enrichment for images.
-4. **Context Binder Drawer (`ContextBinderDrawer.tsx`)**:
+   - Composer offers a natural **Message** or **Ask for Photo** flow with no exposed AI settings or technical prompts.
+   - Clicking any received photo opens `ImageLightbox`.
+4. **Photo Lightbox (`ImageLightbox.tsx`)**:
+   - Opens full-screen when the user clicks a photo in chat.
+   - Supports zoom in/out (`100%` to `400%`), click-to-zoom, mouse wheel zoom, drag-to-pan, and download.
+5. **Context Binder Drawer (`ContextBinderDrawer.tsx`)**:
    - Slides open from the top bar of any chat thread.
    - Lets the user edit **Scenario**, add/remove **Pinned Facts**, and store **Reference Notes**.
-5. **Admin Panel (`AdminPanel.tsx`)**:
+6. **Admin Panel (`AdminPanel.tsx`)**:
    - Accessible only to users with `role = 'admin'`.
-   - Tab 1: **AI API Configs** — create, edit, delete, test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configurations with size presets, custom JSON params, custom HTTP headers, and the persona image option.
+   - Tab 1: **AI API Configs** — create, edit, delete, test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configs with size presets, separate safe/private negative prompts, `Allow Persona`, `Keep Face Same`, custom JSON params, and custom HTTP headers.
    - Tab 2: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
    - Tab 3: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
 
 ## 2. Simple Image Loading Card (`ImageLoadingCard.tsx`)
 
-While an image API generates an image, the chat stream shows `ImageLoadingCard`:
+While waiting for a photo, the chat stream shows `ImageLoadingCard`:
 1. Polls `GET /api/chats/image-progress` every `750ms`.
 2. If the backend returns a `previewDataUrl` from Draw Things, shows the real-time preview with CSS blur that decreases as progress rises.
 3. If live preview is not supported or not ready, shows `/loading-image.gif`.
-4. Overlays a simple progress bar and percentage (`0%` to `98%`) above the prompt label.
+4. Overlays a simple progress bar and percentage (`0%` to `98%`) with natural `Sending photo...` text and no exposed prompt.

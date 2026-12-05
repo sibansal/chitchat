@@ -11,6 +11,7 @@ const mockPersona: PersonaRecord = {
   bio: 'Warm and witty',
   avatar_emoji: '☕',
   avatar_url: '/avatars/aanya-sharma.jpg',
+  face_description: '25-year-old Indian woman, dark wavy hair',
   accent_color: '#f59e0b',
   persona_gender: 'woman',
   target_user_genders: JSON.stringify(['man', 'non_binary']),

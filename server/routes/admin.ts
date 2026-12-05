@@ -63,7 +63,16 @@ const apiConfigSchema = z.object({
   steps: z.number().int().min(1).max(150).default(20),
   cfg_scale: z.number().min(1).max(30).default(7.0),
   negative_prompt: z.string().max(1000).default('blurry, low quality, deformed, watermark'),
+  negative_prompt_safe: z
+    .string()
+    .max(1000)
+    .default('blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit'),
+  negative_prompt_private: z
+    .string()
+    .max(1000)
+    .default('blurry, low quality, deformed, watermark, extra limbs'),
   include_persona: z.boolean().default(false),
+  keep_face_same: z.boolean().default(false),
   custom_params_json: jsonObjectString.default('{}'),
   custom_headers_json: jsonObjectString.default('{}'),
   is_active: z.boolean().default(false),
@@ -120,9 +129,10 @@ export function createAdminRouter(db: DbClient): Router {
     await db.execute(
       `INSERT INTO ai_api_configs (
         id, name, kind, provider_type, base_url, endpoint_path, api_key, model,
-        temperature, max_tokens, width, height, steps, cfg_scale, negative_prompt,
-        include_persona, custom_params_json, custom_headers_json, is_active, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+        temperature, max_tokens, width, height, steps, cfg_scale,
+        negative_prompt, negative_prompt_safe, negative_prompt_private,
+        include_persona, keep_face_same, custom_params_json, custom_headers_json, is_active, created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
       [
         id,
         data.name,
@@ -139,7 +149,10 @@ export function createAdminRouter(db: DbClient): Router {
         data.steps,
         data.cfg_scale,
         data.negative_prompt,
+        data.negative_prompt_safe,
+        data.negative_prompt_private,
         data.include_persona ? 1 : 0,
+        data.keep_face_same ? 1 : 0,
         data.custom_params_json,
         data.custom_headers_json,
         data.is_active ? 1 : 0,
@@ -191,12 +204,15 @@ export function createAdminRouter(db: DbClient): Router {
         steps = $12,
         cfg_scale = $13,
         negative_prompt = $14,
-        include_persona = $15,
-        custom_params_json = $16,
-        custom_headers_json = $17,
-        is_active = $18,
-        updated_at = $19
-      WHERE id = $20`,
+        negative_prompt_safe = $15,
+        negative_prompt_private = $16,
+        include_persona = $17,
+        keep_face_same = $18,
+        custom_params_json = $19,
+        custom_headers_json = $20,
+        is_active = $21,
+        updated_at = $22
+      WHERE id = $23`,
       [
         patch.name ?? existing.name,
         nextKind,
@@ -212,11 +228,18 @@ export function createAdminRouter(db: DbClient): Router {
         patch.steps ?? existing.steps,
         patch.cfg_scale ?? existing.cfg_scale,
         patch.negative_prompt ?? existing.negative_prompt,
+        patch.negative_prompt_safe ?? existing.negative_prompt_safe,
+        patch.negative_prompt_private ?? existing.negative_prompt_private,
         patch.include_persona !== undefined
           ? patch.include_persona
             ? 1
             : 0
           : existing.include_persona,
+        patch.keep_face_same !== undefined
+          ? patch.keep_face_same
+            ? 1
+            : 0
+          : existing.keep_face_same,
         patch.custom_params_json ?? existing.custom_params_json,
         patch.custom_headers_json ?? existing.custom_headers_json,
         nextActive,

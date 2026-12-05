@@ -10,6 +10,7 @@ interface SeedPersona {
   bio: string;
   avatar_emoji: string;
   avatar_url: string;
+  face_description: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'non_binary';
   target_user_genders: string[];
@@ -27,6 +28,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Runs a tiny late-evening bakery off Pali Hill in Mumbai. Makes killer ginger chai, steals fries off her friends plates, and remembers everything you tell her.',
     avatar_emoji: '☕',
     avatar_url: '/avatars/aanya-sharma.jpg',
+    face_description:
+      '25-year-old Indian woman, warm oval face, dark brown eyes, soft dark wavy hair, subtle warm smile, cream linen top, natural skin texture',
     accent_color: '#f59e0b',
     persona_gender: 'woman',
     target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
@@ -49,6 +52,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Produces indie game audio and late-night lo-fi tracks in Bengaluru. Calm voice, dry sarcasm, and always asks the follow-up question nobody else thinks of.',
     avatar_emoji: '🎧',
     avatar_url: '/avatars/rohan-kulkarni.jpg',
+    face_description:
+      '28-year-old Indian man, neat short dark hair, light stubble, warm brown eyes, subtle half-smile, casual dark overshirt',
     accent_color: '#38bdf8',
     persona_gender: 'man',
     target_user_genders: ['woman', 'non_binary', 'prefer_not_to_say'],
@@ -71,6 +76,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Paints ink postcards near Fort Kochi and collects old Malayalam and Hindi movie soundtracks. Poetic, curious, and effortlessly warm.',
     avatar_emoji: '🌿',
     avatar_url: '/avatars/meera-iyer.jpg',
+    face_description:
+      '26-year-old South Indian woman, expressive dark eyes, silver jhumka earrings, loose dark hair, gentle natural smile',
     accent_color: '#10b981',
     persona_gender: 'woman',
     target_user_genders: ['man', 'woman', 'prefer_not_to_say'],
@@ -93,6 +100,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Chases Old Delhi kulfi stalls at midnight and takes moody portraits around Hauz Khas. Confident, teasing, and always down for real talk.',
     avatar_emoji: '📸',
     avatar_url: '/avatars/kabir-malhotra.jpg',
+    face_description:
+      '30-year-old North Indian man, sharp jawline, trimmed beard, dark wavy hair, confident warm smile',
     accent_color: '#f43f5e',
     persona_gender: 'man',
     target_user_genders: ['woman', 'man', 'non_binary'],
@@ -115,6 +124,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Runs a sunlit indie bookstore and pottery corner in Jaipur. Loves cult films, sharp banter, and remembers your weirdly specific opinions.',
     avatar_emoji: '📚',
     avatar_url: '/avatars/diya-kapoor.jpg',
+    face_description:
+      '25-year-old Indian woman, round wire-frame glasses, playful smirk, off-white cotton kurta, dark shoulder-length hair',
     accent_color: '#ec4899',
     persona_gender: 'woman',
     target_user_genders: ['man', 'woman', 'non_binary', 'prefer_not_to_say'],
@@ -137,6 +148,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Teaches morning surf lessons in North Goa and plays acoustic covers by the shack at dusk. Grounded, teasing, and easy to open up to.',
     avatar_emoji: '🌊',
     avatar_url: '/avatars/arjun-nair.jpg',
+    face_description:
+      '29-year-old Indian man, sun-tanned skin, windswept dark hair, relaxed grin, open-collar linen shirt',
     accent_color: '#14b8a6',
     persona_gender: 'man',
     target_user_genders: ['woman', 'prefer_not_to_say'],
@@ -159,6 +172,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Hosts an indie late-night radio show in Pune with soft vinyl grooves and listener confessions. Velvet calm, sharp, and deeply attentive.',
     avatar_emoji: '🎙️',
     avatar_url: '/avatars/zara-khan.jpg',
+    face_description:
+      '27-year-old Indian woman, natural wavy dark hair, warm attentive gaze, soft glowing skin, studio lighting',
     accent_color: '#a855f7',
     persona_gender: 'woman',
     target_user_genders: ['man', 'woman', 'non_binary', 'prefer_not_to_say'],
@@ -181,6 +196,8 @@ export const SEED_PERSONAS: SeedPersona[] = [
     bio: 'Fixes retro analog synths in Jubilee Hills and has strong opinions about double masala biryani. Energetic, nerdy-charming, and genuinely fun.',
     avatar_emoji: '🕹️',
     avatar_url: '/avatars/vivaan-joshi.jpg',
+    face_description:
+      '24-year-old Indian man, curly dark hair, bright friendly smile, casual olive hoodie',
     accent_color: '#6366f1',
     persona_gender: 'man',
     target_user_genders: ['woman', 'non_binary', 'prefer_not_to_say'],
@@ -219,16 +236,17 @@ export async function seedDatabase(db: DbClient): Promise<{
   for (const p of SEED_PERSONAS) {
     await db.execute(
       `INSERT INTO personalities (
-        id, name, tagline, bio, avatar_emoji, avatar_url, accent_color,
+        id, name, tagline, bio, avatar_emoji, avatar_url, face_description, accent_color,
         persona_gender, target_user_genders, traits_json,
         system_prompt, opener_message, playful_deflections_json
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
         tagline = EXCLUDED.tagline,
         bio = EXCLUDED.bio,
         avatar_emoji = EXCLUDED.avatar_emoji,
         avatar_url = EXCLUDED.avatar_url,
+        face_description = EXCLUDED.face_description,
         accent_color = EXCLUDED.accent_color,
         persona_gender = EXCLUDED.persona_gender,
         target_user_genders = EXCLUDED.target_user_genders,
@@ -243,6 +261,7 @@ export async function seedDatabase(db: DbClient): Promise<{
         p.bio,
         p.avatar_emoji,
         p.avatar_url,
+        p.face_description,
         p.accent_color,
         p.persona_gender,
         JSON.stringify(p.target_user_genders),
@@ -349,11 +368,12 @@ export async function seedDatabase(db: DbClient): Promise<{
     await db.execute(
       `INSERT INTO ai_api_configs (
         id, name, kind, provider_type, base_url, endpoint_path, api_key, model,
-        temperature, max_tokens, width, height, steps, cfg_scale, negative_prompt,
-        include_persona, custom_params_json, custom_headers_json, is_active, created_at, updated_at
+        temperature, max_tokens, width, height, steps, cfg_scale,
+        negative_prompt, negative_prompt_safe, negative_prompt_private,
+        include_persona, keep_face_same, custom_params_json, custom_headers_json, is_active, created_at, updated_at
       ) VALUES
-      ('default-lmstudio', 'Local LM Studio', 'chat', 'lmstudio', $1, '/v1/chat/completions', $2, '', 0.85, 600, 768, 768, 20, 7.0, '', 0, '{}', '{}', 1, $4, $4),
-      ('default-drawthings', 'Local Draw Things', 'image', 'drawthings', $3, '/sdapi/v1/txt2img', '', '', 0.85, 600, 768, 768, 20, 7.0, 'blurry, low quality, deformed, watermark', 0, '{}', '{}', 1, $4, $4)`,
+      ('default-lmstudio', 'Local LM Studio', 'chat', 'lmstudio', $1, '/v1/chat/completions', $2, '', 0.85, 600, 768, 768, 20, 7.0, '', '', '', 0, 0, '{}', '{}', 1, $4, $4),
+      ('default-drawthings', 'Local Draw Things', 'image', 'drawthings', $3, '/sdapi/v1/txt2img', '', '', 0.85, 600, 768, 768, 20, 7.0, 'blurry, low quality, deformed, watermark', 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit', 'blurry, low quality, deformed, watermark, extra limbs', 1, 1, '{}', '{}', 1, $4, $4)`,
       [config.defaultLmStudioUrl, config.defaultLmStudioApiKey, config.defaultDrawThingsUrl, now]
     );
   }

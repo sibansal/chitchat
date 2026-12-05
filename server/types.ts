@@ -40,7 +40,10 @@ export interface AiApiConfig {
   steps: number;
   cfg_scale: number;
   negative_prompt: string;
+  negative_prompt_safe: string;
+  negative_prompt_private: string;
   include_persona: number;
+  keep_face_same: number;
   custom_params_json: string;
   custom_headers_json: string;
   is_active: number;
@@ -73,6 +76,7 @@ export interface PersonaRecord {
   bio: string;
   avatar_emoji: string;
   avatar_url: string;
+  face_description: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'non_binary';
   target_user_genders: string;

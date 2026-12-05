@@ -6,7 +6,6 @@ import {
   getChatContext,
   getPersonaById,
   getUserChatById,
-  listApiConfigs,
   resolveApiConfig,
 } from '../db/queries.js';
 import { createAuthMiddleware, type AuthenticatedRequest } from '../middleware/auth.js';
@@ -54,16 +53,10 @@ const updateContextSchema = z.object({
 
 const sendMessageSchema = z.object({
   content: z.string().trim().min(1).max(4000),
-  config_id: z.string().min(1).optional(),
 });
 
 const createImageSchema = z.object({
   prompt: z.string().trim().min(1).max(1000),
-  negative_prompt: z.string().max(500).optional(),
-  config_id: z.string().min(1).optional(),
-  width: z.number().int().min(128).max(4096).optional(),
-  height: z.number().int().min(128).max(4096).optional(),
-  send_persona: z.boolean().optional(),
 });
 
 function writeSseEvent(res: { write: (chunk: string) => boolean }, event: string, data: unknown): void {
@@ -74,28 +67,10 @@ export function createChatsRouter(db: DbClient): Router {
   const router = Router();
   const { requireAuth } = createAuthMiddleware(db);
 
-  // Publicly readable non-secret config summaries so users can pick saved Chat/Image APIs.
-  router.get('/configs', requireAuth, async (_req, res) => {
-    const all = await listApiConfigs(db);
-    const safeConfigs = all.map((c) => ({
-      id: c.id,
-      name: c.name,
-      kind: c.kind,
-      provider_type: c.provider_type,
-      model: c.model,
-      width: c.width,
-      height: c.height,
-      include_persona: c.include_persona === 1,
-      is_active: c.is_active === 1,
-    }));
-    res.json({ configs: safeConfigs });
-  });
-
   // Poll real-time progress and blurred preview image when Draw Things / A1111 supports it.
-  router.get('/image-progress', requireAuth, async (req, res) => {
-    const configId = typeof req.query.config_id === 'string' ? req.query.config_id : undefined;
+  router.get('/image-progress', requireAuth, async (_req, res) => {
     try {
-      const apiConfig = await resolveApiConfig(db, 'image', configId);
+      const apiConfig = await resolveApiConfig(db, 'image');
       const progress = await fetchImageGenerationProgress(apiConfig);
       res.json(progress);
     } catch {
@@ -404,7 +379,7 @@ export function createChatsRouter(db: DbClient): Router {
 
     await rememberFactsFromMessage(db, chat.id, parsed.data.content);
 
-    const apiConfig = await resolveApiConfig(db, 'chat', parsed.data.config_id);
+    const apiConfig = await resolveApiConfig(db, 'chat');
     const contextRow = await getChatContext(db, chat.id);
 
     const allRecent = await db.query<{ role: 'user' | 'assistant' | 'system'; content: string }>(
@@ -523,12 +498,12 @@ export function createChatsRouter(db: DbClient): Router {
     const persona = (await getPersonaById(db, chat.persona_id))!;
     const now = new Date().toISOString();
     const userMsgId = randomUUID();
-    const userText = `/imagine ${parsed.data.prompt}`;
+    const userText = parsed.data.prompt.trim();
 
     await db.execute(
       `INSERT INTO messages (id, chat_id, role, content, image_prompt, guardrail_triggered, created_at)
        VALUES ($1, $2, 'user', $3, $4, 'none', $5)`,
-      [userMsgId, chat.id, userText, parsed.data.prompt, now]
+      [userMsgId, chat.id, userText, userText, now]
     );
 
     const decision = evaluateGuardrail({
@@ -576,29 +551,25 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
-    const apiConfig = await resolveApiConfig(db, 'image', parsed.data.config_id);
+    const apiConfig = await resolveApiConfig(db, 'image');
 
     try {
       const imgResult = await generateConfiguredImage({
         apiConfig,
         prompt: parsed.data.prompt,
         mode: chat.mode,
-        negativePrompt: parsed.data.negative_prompt,
-        width: parsed.data.width,
-        height: parsed.data.height,
         persona,
-        sendPersona: parsed.data.send_persona,
       });
 
       const assistantMsgId = randomUUID();
       const replyTime = new Date().toISOString();
-      const caption = `Here is what I pictured for "${imgResult.prompt}":`;
+      const caption = 'Here you go!';
 
       await db.execute(
         `INSERT INTO messages (
           id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, created_at
-        ) VALUES ($1, $2, 'assistant', $3, $4, $5, 'none', $6)`,
-        [assistantMsgId, chat.id, caption, imgResult.imageDataUrl, imgResult.prompt, replyTime]
+        ) VALUES ($1, $2, 'assistant', $3, $4, NULL, 'none', $5)`,
+        [assistantMsgId, chat.id, caption, imgResult.imageDataUrl, replyTime]
       );
 
       await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [replyTime, chat.id]);
@@ -617,7 +588,7 @@ export function createChatsRouter(db: DbClient): Router {
           role: 'user',
           content: userText,
           image_data_url: null,
-          image_prompt: parsed.data.prompt,
+          image_prompt: null,
           guardrail_triggered: 'none',
           created_at: now,
         },
@@ -627,7 +598,7 @@ export function createChatsRouter(db: DbClient): Router {
           role: 'assistant',
           content: caption,
           image_data_url: imgResult.imageDataUrl,
-          image_prompt: imgResult.prompt,
+          image_prompt: null,
           guardrail_triggered: 'none',
           created_at: replyTime,
         },

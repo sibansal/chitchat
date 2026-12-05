@@ -9,18 +9,12 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  UserCheck,
+  ZoomIn,
 } from 'lucide-react';
 import { chatsApi } from '../api/client';
-import type {
-  ChatContext,
-  ChatMessage,
-  ChatMode,
-  ChatSummary,
-  Persona,
-  SafeApiConfig,
-} from '../types';
+import type { ChatContext, ChatMessage, ChatMode, ChatSummary, Persona } from '../types';
 import { ContextBinderDrawer } from './ContextBinderDrawer';
+import { ImageLightbox } from './ImageLightbox';
 import { ImageLoadingCard } from './ImageLoadingCard';
 import { PersonaAvatar } from './PersonaAvatar';
 
@@ -30,8 +24,6 @@ interface ChatWindowProps {
   onChatUpdated: (updated: Partial<ChatSummary>) => void;
   onQuotaUpdated: (tokensUsed: number, imageCreditsUsed?: number) => void;
 }
-
-const SIZE_OPTIONS = ['512x512', '768x768', '1024x1024', '768x1024', '1024x576'];
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
@@ -51,40 +43,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [input, setInput] = useState('');
   const [composerMode, setComposerMode] = useState<'chat' | 'image'>('chat');
   const [streamingText, setStreamingText] = useState<string | null>(null);
-  const [generatingImagePrompt, setGeneratingImagePrompt] = useState<string | null>(null);
+  const [isSendingPhoto, setIsSendingPhoto] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [chatConfigs, setChatConfigs] = useState<SafeApiConfig[]>([]);
-  const [imageConfigs, setImageConfigs] = useState<SafeApiConfig[]>([]);
-  const [selectedChatConfigId, setSelectedChatConfigId] = useState<string>('');
-  const [selectedImageConfigId, setSelectedImageConfigId] = useState<string>('');
-  const [imageSize, setImageSize] = useState<string>('default');
-  const [sendPersonaInImage, setSendPersonaInImage] = useState<boolean>(false);
-
   const bottomRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    chatsApi
-      .listConfigs()
-      .then((res) => {
-        const chatsList = res.configs.filter((c) => c.kind === 'chat');
-        const imgsList = res.configs.filter((c) => c.kind === 'image');
-        setChatConfigs(chatsList);
-        setImageConfigs(imgsList);
-
-        const activeChat = chatsList.find((c) => c.is_active) ?? chatsList[0];
-        if (activeChat) setSelectedChatConfigId(activeChat.id);
-
-        const activeImg = imgsList.find((c) => c.is_active) ?? imgsList[0];
-        if (activeImg) {
-          setSelectedImageConfigId(activeImg.id);
-          setSendPersonaInImage(activeImg.include_persona);
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -112,15 +77,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, streamingText, generatingImagePrompt]);
-
-  function handleSelectImageConfig(id: string) {
-    setSelectedImageConfigId(id);
-    const found = imageConfigs.find((c) => c.id === id);
-    if (found) {
-      setSendPersonaInImage(found.include_persona);
-    }
-  }
+  }, [messages, streamingText, isSendingPhoto]);
 
   async function toggleChatMode(nextMode: ChatMode) {
     if (!chat || chat.mode === nextMode) return;
@@ -133,56 +90,39 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     }
   }
 
-  async function handleImageGeneration(promptText: string) {
-    if (!chat || generatingImagePrompt) return;
+  async function handlePhotoRequest(requestText: string) {
+    if (!chat || isSendingPhoto) return;
     setError(null);
-    setGeneratingImagePrompt(promptText);
-
-    let width: number | undefined;
-    let height: number | undefined;
-    if (imageSize !== 'default' && imageSize.includes('x')) {
-      const [w, h] = imageSize.split('x').map(Number);
-      if (w > 0 && h > 0) {
-        width = w;
-        height = h;
-      }
-    }
-
+    setIsSendingPhoto(true);
     try {
-      const res = await chatsApi.generateImage(chat.id, {
-        prompt: promptText,
-        config_id: selectedImageConfigId || undefined,
-        width,
-        height,
-        send_persona: sendPersonaInImage,
-      });
+      const res = await chatsApi.generateImage(chat.id, requestText);
       setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
       onChatUpdated({ id: chat.id, last_message: res.assistantMessage.content });
       if (!res.blocked && res.creditsUsed !== undefined) {
         onQuotaUpdated(-1, res.creditsUsed);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Image generation failed.');
+      setError(err instanceof Error ? err.message : 'Could not send photo right now.');
     } finally {
-      setGeneratingImagePrompt(null);
+      setIsSendingPhoto(false);
     }
   }
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || !chat || streamingText !== null || generatingImagePrompt !== null) return;
+    if (!trimmed || !chat || streamingText !== null || isSendingPhoto) return;
 
     setInput('');
     setError(null);
 
     if (composerMode === 'image' || trimmed.toLowerCase().startsWith('/imagine ')) {
-      const imgPrompt = trimmed.toLowerCase().startsWith('/imagine ')
+      const cleanRequest = trimmed.toLowerCase().startsWith('/imagine ')
         ? trimmed.slice(9).trim()
         : trimmed;
-      if (!imgPrompt) return;
+      if (!cleanRequest) return;
       setComposerMode('chat');
-      await handleImageGeneration(imgPrompt);
+      await handlePhotoRequest(cleanRequest);
       return;
     }
 
@@ -203,7 +143,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
     let accumulated = '';
     await chatsApi.streamMessage(chat.id, trimmed, {
-      configId: selectedChatConfigId || undefined,
       onDelta(delta) {
         accumulated += delta;
         setStreamingText(accumulated);
@@ -246,8 +185,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     context.pinned_facts.length +
     (context.reference_notes.trim() ? 1 : 0);
 
-  const selectedImgCfg = imageConfigs.find((c) => c.id === selectedImageConfigId);
-
   return (
     <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950 relative">
       <header className="px-3 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-800 bg-slate-900/80 backdrop-blur flex flex-wrap items-center justify-between gap-2">
@@ -281,8 +218,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <div className="text-[11px] text-slate-400 truncate">
               {streamingText !== null ? (
                 <span className="text-indigo-400 animate-pulse">typing...</span>
-              ) : generatingImagePrompt ? (
-                <span className="text-fuchsia-400 animate-pulse">creating image...</span>
+              ) : isSendingPhoto ? (
+                <span className="text-fuchsia-400 animate-pulse">taking a photo...</span>
               ) : (
                 <span>Online</span>
               )}
@@ -395,18 +332,21 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 <div className="whitespace-pre-wrap break-words">{msg.content}</div>
 
                 {msg.image_data_url && (
-                  <div className="mt-3 rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
+                  <button
+                    type="button"
+                    onClick={() => setZoomPhotoUrl(msg.image_data_url)}
+                    className="group relative mt-2.5 block rounded-xl overflow-hidden border border-slate-700 bg-slate-950 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    aria-label="Open and zoom photo"
+                  >
                     <img
                       src={msg.image_data_url}
-                      alt={msg.image_prompt || 'Generated visual'}
-                      className="w-full max-w-md object-cover"
+                      alt={`Photo from ${persona.name}`}
+                      className="w-full max-w-sm object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                     />
-                    {msg.image_prompt && (
-                      <div className="px-3 py-1.5 text-[11px] text-slate-400 border-t border-slate-800">
-                        Prompt: {msg.image_prompt}
-                      </div>
-                    )}
-                  </div>
+                    <span className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-slate-950/75 text-slate-200 opacity-80 group-hover:opacity-100 transition">
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
                 )}
               </div>
             </div>
@@ -440,7 +380,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           </div>
         )}
 
-        {generatingImagePrompt && (
+        {isSendingPhoto && (
           <div className="max-w-3xl mx-auto flex gap-2 sm:gap-3 justify-start">
             <div className="mt-1 hidden sm:block">
               <PersonaAvatar
@@ -453,10 +393,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 roundedClass="rounded-lg"
               />
             </div>
-            <ImageLoadingCard
-              prompt={generatingImagePrompt}
-              configId={selectedImageConfigId || undefined}
-            />
+            <ImageLoadingCard />
           </div>
         )}
 
@@ -474,7 +411,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         className="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-slate-800 bg-slate-900/80 backdrop-blur"
       >
         <div className="max-w-3xl mx-auto flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setComposerMode('chat')}
@@ -485,7 +422,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }`}
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              Chat
+              Message
             </button>
             <button
               type="button"
@@ -497,72 +434,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }`}
             >
               <ImageIcon className="w-3.5 h-3.5" />
-              Image
+              Ask for Photo
             </button>
-
-            {composerMode === 'chat' && chatConfigs.length > 0 && (
-              <select
-                value={selectedChatConfigId}
-                onChange={(e) => setSelectedChatConfigId(e.target.value)}
-                aria-label="Chat API config"
-                className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-indigo-500 max-w-44 truncate"
-              >
-                {chatConfigs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {composerMode === 'image' && (
-              <>
-                {imageConfigs.length > 0 && (
-                  <select
-                    value={selectedImageConfigId}
-                    onChange={(e) => handleSelectImageConfig(e.target.value)}
-                    aria-label="Image API config"
-                    className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-fuchsia-500 max-w-40 truncate"
-                  >
-                    {imageConfigs.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                <select
-                  value={imageSize}
-                  onChange={(e) => setImageSize(e.target.value)}
-                  aria-label="Image size"
-                  className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-fuchsia-500"
-                >
-                  <option value="default">
-                    {selectedImgCfg ? `${selectedImgCfg.width}x${selectedImgCfg.height}` : 'Default'}
-                  </option>
-                  {SIZE_OPTIONS.map((sz) => (
-                    <option key={sz} value={sz}>
-                      {sz}
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  type="button"
-                  onClick={() => setSendPersonaInImage((prev) => !prev)}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border transition ${
-                    sendPersonaInImage
-                      ? 'bg-fuchsia-600/20 border-fuchsia-500/50 text-fuchsia-200'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                  title="Send current chatbot persona context to image API"
-                >
-                  <UserCheck className="w-3 h-3" />
-                  Persona
-                </button>
-              </>
-            )}
           </div>
 
           <div className="flex gap-2">
@@ -572,14 +445,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 composerMode === 'image'
-                  ? 'Describe the image...'
+                  ? `Ask ${persona.name} for a photo...`
                   : `Message ${persona.name}...`
               }
               className="flex-1 min-w-0 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-950 border border-slate-800 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />
             <button
               type="submit"
-              disabled={!input.trim() || streamingText !== null || generatingImagePrompt !== null}
+              disabled={!input.trim() || streamingText !== null || isSendingPhoto}
               className={`px-4 py-2.5 sm:py-3 rounded-xl font-semibold text-sm text-white inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50 shrink-0 ${
                 composerMode === 'image'
                   ? 'bg-gradient-to-r from-fuchsia-600 to-amber-600 hover:opacity-90'
@@ -587,7 +460,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }`}
             >
               <Send className="w-4 h-4" />
-              <span className="hidden sm:inline">{composerMode === 'image' ? 'Create' : 'Send'}</span>
+              <span className="hidden sm:inline">{composerMode === 'image' ? 'Send' : 'Send'}</span>
             </button>
           </div>
         </div>
@@ -599,6 +472,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           initialContext={context}
           onClose={() => setContextOpen(false)}
           onSaved={(next) => setContext(next)}
+        />
+      )}
+
+      {zoomPhotoUrl && (
+        <ImageLightbox
+          src={zoomPhotoUrl}
+          alt={`Photo from ${persona.name}`}
+          onClose={() => setZoomPhotoUrl(null)}
         />
       )}
     </div>

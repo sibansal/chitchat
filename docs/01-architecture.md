@@ -75,7 +75,8 @@ chitchat/
 │       ├── PersonaAvatar.tsx       # Portrait photo with emoji fallback badge
 │       ├── PersonaPicker.tsx       # Gender-matched persona grid and randomizer
 │       ├── ChatSidebar.tsx         # Thread list, mode badges, and token meter
-│       ├── ChatWindow.tsx          # Streaming chat messages, API selectors, and image triggers
+│       ├── ChatWindow.tsx          # Natural human chat stream and photo requests
+│       ├── ImageLightbox.tsx       # Click-to-open photo zoom and pan modal
 │       ├── ImageLoadingCard.tsx    # Simple GIF or live blurred preview loader with bar
 │       ├── ContextBinderDrawer.tsx # Scenario, pinned facts, and notes panel
 │       └── AdminPanel.tsx          # AI API settings, token, and user admin UI

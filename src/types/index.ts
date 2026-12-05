@@ -94,7 +94,10 @@ export interface AiApiConfig {
   steps: number;
   cfg_scale: number;
   negative_prompt: string;
+  negative_prompt_safe: string;
+  negative_prompt_private: string;
   include_persona: number;
+  keep_face_same: number;
   custom_params_json: string;
   custom_headers_json: string;
   is_active: number;
