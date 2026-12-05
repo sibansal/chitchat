@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ChatSummary, Gender, User } from '../types';
 import { getUserPersonaDp, subscribeDpUpdates } from '../utils/dpCache';
+import { ConfirmDialog } from './ConfirmDialog';
 import { PersonaAvatar } from './PersonaAvatar';
 
 interface ChatSidebarProps {
@@ -43,6 +44,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onLogout,
 }) => {
   const [, setDpTick] = useState(0);
+  const [confirmChat, setConfirmChat] = useState<ChatSummary | null>(null);
 
   useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
 
@@ -143,7 +145,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteChat(chat.id);
+                    setConfirmChat(chat);
                   }}
                   className="md:opacity-0 md:group-hover:opacity-100 p-1.5 rounded text-slate-500 hover:text-rose-400 transition"
                   title="Delete chat"
@@ -235,6 +237,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           </div>
         </div>
       </div>
+
+      {confirmChat && (
+        <ConfirmDialog
+          title="Delete Conversation?"
+          message={`Are you sure you want to delete "${confirmChat.title}" and all its messages?`}
+          confirmLabel="Yes, Delete"
+          cancelLabel="No"
+          onConfirm={() => {
+            const id = confirmChat.id;
+            setConfirmChat(null);
+            onDeleteChat(id);
+          }}
+          onCancel={() => setConfirmChat(null)}
+        />
+      )}
     </aside>
   );
 };

@@ -78,6 +78,7 @@ chitchat/
 │       ├── PersonaPicker.tsx       # Gender-matched persona grid and randomizer
 │       ├── ChatSidebar.tsx         # Thread list, mode badges, and token meter
 │       ├── ChatWindow.tsx          # Natural human chat stream and photo requests
+│       ├── ConfirmDialog.tsx       # Yes/No modal before deleting configs or prompts
 │       ├── ImageLightbox.tsx       # Click-to-open photo zoom and pan modal
 │       ├── ImageLoadingCard.tsx    # Simple GIF or live blurred preview loader with bar
 │       ├── ContextBinderDrawer.tsx # Scenario, pinned facts, and notes panel

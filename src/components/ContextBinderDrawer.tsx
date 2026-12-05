@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, Plus, Save, Trash2, X } from 'lucide-react';
 import { chatsApi } from '../api/client';
 import type { ChatContext, PinnedFact } from '../types';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface ContextBinderDrawerProps {
   chatId: string;
@@ -23,6 +24,7 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
   const [newValue, setNewValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [confirmFact, setConfirmFact] = useState<PinnedFact | null>(null);
 
   useEffect(() => {
     setScenario(initialContext.scenario);
@@ -116,7 +118,7 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => removeFact(fact.id)}
+                    onClick={() => setConfirmFact(fact)}
                     className="p-1 text-slate-500 hover:text-rose-400 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -190,6 +192,20 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
           {saving ? 'Saving...' : 'Save Context'}
         </button>
       </div>
+
+      {confirmFact && (
+        <ConfirmDialog
+          title="Delete Pinned Fact?"
+          message={`Remove "${confirmFact.label}: ${confirmFact.value}" from this chat context?`}
+          confirmLabel="Yes, Delete"
+          cancelLabel="No"
+          onConfirm={() => {
+            removeFact(confirmFact.id);
+            setConfirmFact(null);
+          }}
+          onCancel={() => setConfirmFact(null)}
+        />
+      )}
     </div>
   );
 };

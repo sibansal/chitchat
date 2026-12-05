@@ -25,6 +25,7 @@ import type {
   Persona,
   User,
 } from '../types';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminPanelProps {
   onBackToChat: () => void;
@@ -153,6 +154,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
   const [guardGender, setGuardGender] = useState<Gender>('man');
   const [guardPersonaId, setGuardPersonaId] = useState('aanya-sharma');
   const [guardResult, setGuardResult] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   async function loadAll() {
     const [cRes, uRes, tRes, pRes] = await Promise.all([
@@ -245,6 +251,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
     }
   }
 
+  function requestDeleteConfig(cfg: AiApiConfig) {
+    setConfirmState({
+      title: 'Delete AI API Config?',
+      message: `Are you sure you want to delete "${cfg.name}" (${cfg.base_url})?`,
+      onConfirm: async () => {
+        setConfirmState(null);
+        await handleDelete(cfg.id);
+      },
+    });
+  }
+
   async function handleDelete(id: string) {
     setFormError(null);
     try {
@@ -310,6 +327,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
     setNewTokenName('');
     const tRes = await adminApi.getTokensDashboard();
     setTokens(tRes.tokens);
+  }
+
+  function requestRevokeToken(tokenItem: ApiTokenItem) {
+    setConfirmState({
+      title: 'Revoke API Token?',
+      message: `Are you sure you want to revoke "${tokenItem.name}" (${tokenItem.token_prefix}...)?`,
+      onConfirm: async () => {
+        setConfirmState(null);
+        await handleRevokeToken(tokenItem.id);
+      },
+    });
   }
 
   async function handleRevokeToken(id: string) {
@@ -477,7 +505,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(c.id)}
+                          onClick={() => requestDeleteConfig(c)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-[11px] text-rose-300"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -1006,7 +1034,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                     ) : (
                       <button
                         type="button"
-                        onClick={() => handleRevokeToken(t.id)}
+                        onClick={() => requestRevokeToken(t)}
                         className="inline-flex items-center gap-1 text-rose-400 hover:text-rose-300"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1144,6 +1172,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
           </div>
         )}
       </div>
+
+      {confirmState && (
+        <ConfirmDialog
+          title={confirmState.title}
+          message={confirmState.message}
+          confirmLabel="Yes, Delete"
+          cancelLabel="No"
+          onConfirm={() => {
+            void confirmState.onConfirm();
+          }}
+          onCancel={() => setConfirmState(null)}
+        />
+      )}
     </div>
   );
 };

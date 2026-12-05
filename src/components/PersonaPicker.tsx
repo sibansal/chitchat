@@ -13,6 +13,7 @@ import {
 import { chatsApi, personasApi } from '../api/client';
 import type { ChatMode, ChatSummary, Gender, Persona } from '../types';
 import { getUserPersonaDp, resetUserPersonaDp, subscribeDpUpdates } from '../utils/dpCache';
+import { ConfirmDialog } from './ConfirmDialog';
 import { PersonaAvatar } from './PersonaAvatar';
 
 interface PersonaPickerProps {
@@ -58,6 +59,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   const [newEmoji, setNewEmoji] = useState('✨');
   const [newColor, setNewColor] = useState('#6366f1');
   const [submittingCustom, setSubmittingCustom] = useState(false);
+  const [confirmDeletePersona, setConfirmDeletePersona] = useState<Persona | null>(null);
 
   useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
 
@@ -496,7 +498,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                         {p.is_custom && (
                           <button
                             type="button"
-                            onClick={() => handleDeleteCustom(p.id)}
+                            onClick={() => setConfirmDeletePersona(p)}
                             className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-rose-400"
                             title="Delete custom persona"
                           >
@@ -512,6 +514,21 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
           </>
         )}
       </div>
+
+      {confirmDeletePersona && (
+        <ConfirmDialog
+          title="Delete Custom Personality?"
+          message={`Are you sure you want to delete "${confirmDeletePersona.name}" and its chat prompt?`}
+          confirmLabel="Yes, Delete"
+          cancelLabel="No"
+          onConfirm={() => {
+            const id = confirmDeletePersona.id;
+            setConfirmDeletePersona(null);
+            void handleDeleteCustom(id);
+          }}
+          onCancel={() => setConfirmDeletePersona(null)}
+        />
+      )}
     </div>
   );
 };

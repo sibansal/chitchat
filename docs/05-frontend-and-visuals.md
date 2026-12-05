@@ -30,9 +30,11 @@ All screens use `100dvh` height, touch-friendly controls, and safe-area bottom p
    - Lets the user edit **Scenario**, add/remove **Pinned Facts**, and store **Reference Notes**.
 6. **Admin Panel (`AdminPanel.tsx`)**:
    - Accessible only to users with `role = 'admin'`.
-   - Tab 1: **AI API Configs** — create, edit, delete, test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
+   - Tab 1: **AI API Configs** — create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
    - Tab 2: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
    - Tab 3: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
+7. **Delete Confirmation (`ConfirmDialog.tsx`)**:
+   - Prompts the user with **Yes** or **No** before deleting any API config, custom persona prompt, pinned fact, conversation, or API token.
 
 ## 2. Simple Image Loading Card (`ImageLoadingCard.tsx`)
 
