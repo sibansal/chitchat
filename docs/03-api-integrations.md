@@ -53,5 +53,6 @@ Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Thin
 - During image generation, the frontend polls `GET /api/chats/image-progress`.
 - For `drawthings_grpc` and `generic_grpc`, the backend reads real-time step progress (`ImageGenerationSignpostProto`) and `previewImage` bytes from the active gRPC stream, decoding Draw Things `fpzip`/Float16 tensors to PNG via `drawthingsTensor.ts`.
 - For `drawthings_grpc`, `Echo` resolves partial model names (for example `epic_photon` -> `epic_photon_f16.ckpt`) automatically.
-- For HTTP configs, the backend queries `GET <base_url>/sdapi/v1/progress?skip_current_image=false`.
-- If `current_image` and `progress` return, `ImageLoadingCard.tsx` shows a blurred live preview with the progress bar pinned to the top of the image.
+- For HTTP configs, the backend queries `GET <base_url>/sdapi/v1/progress?skip_current_image=false` (`isGrpc: false`).
+- For `drawthings_grpc` and `generic_grpc`, `GET /api/chats/image-progress` returns `isGrpc: true` with blurred `previewDataUrl` frames and `ImageLoadingCard.tsx` shows only a centered semi-transparent circular loader on the blurred image.
+- For HTTP live previews (`isGrpc: false`), `ImageLoadingCard.tsx` shows the progress bar pinned to the top of the blurred image.

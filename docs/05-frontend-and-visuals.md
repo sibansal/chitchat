@@ -48,5 +48,6 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
 
 While waiting for a photo, the chat stream shows a compact WhatsApp-style incoming bubble (`ImageLoadingCard`):
 1. Polls `GET /api/chats/image-progress` every `450ms`.
-2. If the backend returns a `previewDataUrl` (from gRPC streaming or HTTP progress), shows a blurred live preview with the progress bar and percentage pinned to the top of the image.
-3. If live preview is not supported or not ready, shows a minimal compact WhatsApp bubble (`#202c33`, `#00a884`) with a single circular progress ring synced to `GET /api/chats/image-progress`, `Sending photo...`, percentage, and thin progress track, with no exposed prompt.
+2. If the backend returns a `previewDataUrl` with `isGrpc: true`, shows only a centered semi-transparent circular progress ring over the blurred live preview.
+3. If the backend returns a `previewDataUrl` with `isGrpc: false` (HTTP), shows the blurred live preview with the progress bar and percentage pinned to the top of the image.
+4. If live preview is not supported or not ready, shows a minimal compact WhatsApp bubble (`#202c33`, `#00a884`) with a single circular progress ring synced to `GET /api/chats/image-progress`, `Sending photo...`, percentage, and thin progress track, with no exposed prompt.

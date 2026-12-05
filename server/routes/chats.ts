@@ -74,7 +74,7 @@ export function createChatsRouter(db: DbClient): Router {
       const progress = await fetchImageGenerationProgress(apiConfig, req.user?.id);
       res.json(progress);
     } catch {
-      res.json({ supported: false, progress: 0, previewDataUrl: null });
+      res.json({ supported: false, isGrpc: false, progress: 0, previewDataUrl: null });
     }
   });
 

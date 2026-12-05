@@ -123,9 +123,12 @@ export const personasApi = {
 
 export const chatsApi = {
   getImageProgress() {
-    return apiFetch<{ supported: boolean; progress: number; previewDataUrl: string | null }>(
-      '/api/chats/image-progress'
-    );
+    return apiFetch<{
+      supported: boolean;
+      isGrpc?: boolean;
+      progress: number;
+      previewDataUrl: string | null;
+    }>('/api/chats/image-progress');
   },
   list() {
     return apiFetch<{ chats: ChatSummary[] }>('/api/chats');

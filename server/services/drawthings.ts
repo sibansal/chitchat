@@ -67,6 +67,7 @@ export async function fetchImageGenerationProgress(
   userId?: string
 ): Promise<{
   supported: boolean;
+  isGrpc: boolean;
   progress: number;
   previewDataUrl: string | null;
 }> {
@@ -75,10 +76,11 @@ export async function fetchImageGenerationProgress(
     return active
       ? {
           supported: true,
+          isGrpc: true,
           progress: active.progress,
           previewDataUrl: active.previewDataUrl,
         }
-      : { supported: true, progress: 0, previewDataUrl: null };
+      : { supported: true, isGrpc: true, progress: 0, previewDataUrl: null };
   }
   const baseUrl = normalizeBaseUrl(apiConfig.base_url);
   const headers = buildApiHeaders(apiConfig.api_key, apiConfig.custom_headers_json);
@@ -88,7 +90,7 @@ export async function fetchImageGenerationProgress(
       signal: AbortSignal.timeout(1800),
     });
     if (!res.ok) {
-      return { supported: false, progress: 0, previewDataUrl: null };
+      return { supported: false, isGrpc: false, progress: 0, previewDataUrl: null };
     }
     const data = (await res.json()) as {
       progress?: number;
@@ -104,11 +106,12 @@ export async function fetchImageGenerationProgress(
 
     return {
       supported: true,
+      isGrpc: false,
       progress: Math.max(0, Math.min(100, pct)),
       previewDataUrl: preview,
     };
   } catch {
-    return { supported: false, progress: 0, previewDataUrl: null };
+    return { supported: false, isGrpc: false, progress: 0, previewDataUrl: null };
   }
 }
 
