@@ -6,8 +6,8 @@ This document gives commands to deploy with Docker, seed PostgreSQL, and run tes
 
 - Docker and Docker Compose (`docker compose version`).
 - Node.js `v22+` or `v24+` for local development without Docker.
-- Optional local **LM Studio** server on port `1234` with one loaded chat model.
-- Optional local **Draw Things** app with HTTP Server turned on at port `7860`.
+- Optional external or local Chat AI endpoint configured in Admin Panel (`lmstudio` or `generic_chat`).
+- Optional external or local Image AI endpoint configured in Admin Panel (`drawthings` or `generic_image`).
 
 ## 2. Deploy Locally with Docker Compose
 
@@ -28,7 +28,11 @@ This document gives commands to deploy with Docker, seed PostgreSQL, and run tes
    ```bash
    docker compose run --rm db-seed
    ```
-6. Stop all containers (keep database volume):
+6. Rebuild only the `app` container without touching database users or AI configs (`chitchat_pgdata`):
+   ```bash
+   docker compose up -d --build app
+   ```
+7. Stop all containers (keep database volume `chitchat_pgdata`; never run `docker compose down -v` on live data):
    ```bash
    docker compose down
    ```
@@ -65,14 +69,14 @@ This document gives commands to deploy with Docker, seed PostgreSQL, and run tes
 
 ## 4. Default Seed Accounts
 
-When `scripts/db-seed.ts` runs, it creates two test accounts and one sample chat for `alex`:
+When `scripts/db-seed.ts` runs on an empty database, it seeds two starter accounts (`admin` and `alex`) and one sample chat for `alex`. The sign-in screen shows only the standard email/username and password form (`Chitchat - I am all ears` branding, no demo login buttons).
 
 | Role | Username | Password | Gender |
 | :--- | :--- | :--- | :--- |
 | `admin` | `admin` | `admin1234` | `prefer_not_to_say` |
 | `user` | `alex` | `user1234` | `man` |
 
-Change default passwords after first login in production.
+Change starter passwords after first login in production. Do not wipe or overwrite existing users or API configs during updates.
 
 ## 5. Environment Variables
 

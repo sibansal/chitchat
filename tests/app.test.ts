@@ -278,12 +278,21 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(String(capturedSafeImgBody.prompt)).toContain('phi 1.618 golden ratio');
     expect(String(capturedSafeImgBody.prompt)).toContain('soft daylight, casual attire');
 
-    // 5. Switch to private chat and verify negative_prompt_private is used
-    const privateChatRes = await request(app)
+    // 5. Attempting duplicate chat with same AI redirects to existing chat; switch existing chat to private
+    const dupChatRes = await request(app)
       .post('/api/chats')
       .set('Authorization', `Bearer ${alexToken}`)
       .send({ persona_id: 'aanya-sharma', mode: 'private' });
-    const privateChatId = privateChatRes.body.chat.id as string;
+    expect(dupChatRes.status).toBe(200);
+    expect(dupChatRes.body.existing).toBe(true);
+    expect(dupChatRes.body.chat.id).toBe(safeChatId);
+
+    const switchPrivateRes = await request(app)
+      .patch(`/api/chats/${safeChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ mode: 'private' });
+    expect(switchPrivateRes.status).toBe(200);
+    const privateChatId = safeChatId;
 
     let capturedPrivateImgBody: Record<string, unknown> = {};
     globalThis.fetch = vi.fn(async (_url, init) => {
@@ -376,6 +385,36 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .delete(`/api/personas/${customId}`)
       .set('Authorization', `Bearer ${transToken}`);
     expect(delRes.status).toBe(200);
+
+    // Gender cannot be changed after signup
+    const genderChangeRes = await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${transToken}`)
+      .send({ gender: 'man' });
+    expect(genderChangeRes.status).toBe(403);
+
+    // Messages can be deleted one by one
+    const newChatRes = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${transToken}`)
+      .send({ persona_id: 'rohan-kulkarni', mode: 'censored' });
+    expect(newChatRes.status).toBe(201);
+    const newChatId = newChatRes.body.chat.id as string;
+
+    const getChatRes = await request(app)
+      .get(`/api/chats/${newChatId}`)
+      .set('Authorization', `Bearer ${transToken}`);
+    const firstMsgId = getChatRes.body.messages[0].id as string;
+
+    const delMsgRes = await request(app)
+      .delete(`/api/chats/${newChatId}/messages/${firstMsgId}`)
+      .set('Authorization', `Bearer ${transToken}`);
+    expect(delMsgRes.status).toBe(200);
+
+    const afterDelChatRes = await request(app)
+      .get(`/api/chats/${newChatId}`)
+      .set('Authorization', `Bearer ${transToken}`);
+    expect(afterDelChatRes.body.messages).toHaveLength(0);
 
     await db.close();
   });

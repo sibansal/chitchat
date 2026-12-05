@@ -127,12 +127,15 @@ export function createAuthRouter(db: DbClient): Router {
     }
 
     const user = req.user!;
-    const nextName = parsed.data.display_name ?? user.display_name;
-    const nextGender = parsed.data.gender ?? user.gender;
+    if (parsed.data.gender !== undefined && parsed.data.gender !== user.gender) {
+      res.status(403).json({ error: 'Gender cannot be changed after signup.' });
+      return;
+    }
 
-    await db.execute('UPDATE users SET display_name = $1, gender = $2 WHERE id = $3', [
+    const nextName = parsed.data.display_name ?? user.display_name;
+
+    await db.execute('UPDATE users SET display_name = $1 WHERE id = $2', [
       nextName,
-      nextGender,
       user.id,
     ]);
 

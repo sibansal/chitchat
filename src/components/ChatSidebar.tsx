@@ -3,12 +3,14 @@ import {
   Lock,
   LogOut,
   MessageSquarePlus,
+  PanelLeftClose,
   Search,
   Settings2,
   ShieldCheck,
   Trash2,
+  User as UserIcon,
 } from 'lucide-react';
-import type { ChatSummary, Gender, User } from '../types';
+import type { ChatSummary, User } from '../types';
 import { getUserPersonaDp, subscribeDpUpdates } from '../utils/dpCache';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PersonaAvatar } from './PersonaAvatar';
@@ -21,7 +23,8 @@ interface ChatSidebarProps {
   onSelectChat: (chatId: string) => void;
   onNewChat: () => void;
   onDeleteChat: (chatId: string) => void;
-  onChangeGender: (gender: Gender) => void;
+  onHideSidebarDesktop: () => void;
+  onOpenUserSettings: () => void;
   onOpenAdmin: () => void;
   onLogout: () => void;
 }
@@ -40,7 +43,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onSelectChat,
   onNewChat,
   onDeleteChat,
-  onChangeGender,
+  onHideSidebarDesktop,
+  onOpenUserSettings,
   onOpenAdmin,
   onLogout,
 }) => {
@@ -64,8 +68,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     });
   }, [chats, search, filterMode]);
 
-  const tokenPct = Math.min(100, Math.round((user.tokens_used / Math.max(1, user.token_quota)) * 100));
-
   return (
     <aside className="w-full bg-[#111b21] border-r border-[#2a3942] flex flex-col h-full relative">
       {/* WhatsApp Top Bar */}
@@ -75,21 +77,30 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           <div className="text-[11px] text-[#8696a0]">I am all ears</div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={onNewChat}
-            className="p-2.5 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white transition"
+            className="p-2 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white transition"
             title="New chat"
             aria-label="New chat"
           >
             <MessageSquarePlus className="w-5 h-5" />
           </button>
+          <button
+            type="button"
+            onClick={onOpenUserSettings}
+            className="p-2 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white transition"
+            title="User Settings & Tokens"
+            aria-label="User Settings & Tokens"
+          >
+            <UserIcon className="w-5 h-5" />
+          </button>
           {user.role === 'admin' && (
             <button
               type="button"
               onClick={onOpenAdmin}
-              className={`p-2.5 rounded-full transition ${
+              className={`p-2 rounded-full transition ${
                 activeView === 'admin'
                   ? 'bg-[#00a884]/20 text-[#00a884]'
                   : 'text-[#aebac1] hover:bg-[#2a3942] hover:text-white'
@@ -102,8 +113,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           )}
           <button
             type="button"
+            onClick={onHideSidebarDesktop}
+            className="hidden md:inline-flex p-2 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white transition"
+            title="Hide sidebar"
+            aria-label="Hide sidebar"
+          >
+            <PanelLeftClose className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
             onClick={onLogout}
-            className="p-2.5 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-rose-300 transition"
+            className="p-2 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-rose-300 transition"
             title="Sign Out"
             aria-label="Sign Out"
           >
@@ -224,47 +244,31 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       <button
         type="button"
         onClick={onNewChat}
-        className="md:hidden fixed bottom-24 right-5 z-20 w-14 h-14 rounded-2xl bg-[#00a884] hover:bg-[#029070] text-[#111b21] shadow-xl flex items-center justify-center transition active:scale-95"
+        className="md:hidden fixed bottom-16 right-5 z-20 w-14 h-14 rounded-2xl bg-[#00a884] hover:bg-[#029070] text-[#111b21] shadow-xl flex items-center justify-center transition active:scale-95"
         aria-label="Start new chat"
       >
         <MessageSquarePlus className="w-6 h-6" />
       </button>
 
-      {/* Bottom Profile & Gender Bar */}
-      <div className="px-4 py-3 border-t border-[#2a3942] bg-[#202c33]/70 space-y-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#e9edef] truncate flex items-center gap-1.5">
-              {user.display_name}
-              {user.role === 'admin' && (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#00a884]/20 text-[#00a884]">
-                  ADMIN
-                </span>
-              )}
-            </div>
-            <div className="text-[10px] text-[#8696a0] truncate">
-              Tokens: {user.tokens_used.toLocaleString()} / {user.token_quota.toLocaleString()} • Photos:{' '}
-              {user.image_credits_used}/{user.image_credits_quota}
-            </div>
-          </div>
-
-          <select
-            value={user.gender}
-            onChange={(e) => onChangeGender(e.target.value as Gender)}
-            aria-label="Your gender"
-            className="px-2 py-1 rounded-lg bg-[#111b21] border border-[#2a3942] text-[11px] text-[#e9edef] focus:outline-none focus:border-[#00a884]"
-          >
-            <option value="woman">Woman</option>
-            <option value="man">Man</option>
-            <option value="trans">Trans</option>
-            <option value="non_binary">Non-binary</option>
-            <option value="prefer_not_to_say">Prefer not to say</option>
-          </select>
+      {/* Bottom Compact User Settings Trigger */}
+      <button
+        type="button"
+        onClick={onOpenUserSettings}
+        className="w-full px-4 py-3 border-t border-[#2a3942] bg-[#202c33]/70 hover:bg-[#202c33] flex items-center justify-between gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 text-left transition"
+      >
+        <div className="min-w-0 flex items-center gap-2">
+          <UserIcon className="w-4 h-4 text-[#00a884] shrink-0" />
+          <span className="text-xs font-semibold text-[#e9edef] truncate">
+            {user.display_name}
+          </span>
+          {user.role === 'admin' && (
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#00a884]/20 text-[#00a884]">
+              ADMIN
+            </span>
+          )}
         </div>
-        <div className="h-1 bg-[#2a3942] rounded-full overflow-hidden">
-          <div className="h-full bg-[#00a884]" style={{ width: `${tokenPct}%` }} />
-        </div>
-      </div>
+        <span className="text-[11px] text-[#8696a0] shrink-0">User settings</span>
+      </button>
 
       {confirmChat && (
         <ConfirmDialog

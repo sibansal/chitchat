@@ -84,19 +84,19 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             type="button"
             onClick={zoomOut}
             disabled={scale <= 1}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-40"
+            className="p-2 rounded-full bg-[#202c33] hover:bg-[#2a3942] text-[#e9edef] disabled:opacity-40"
             aria-label="Zoom out"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200 min-w-14 text-center">
+          <span className="px-2.5 py-1 rounded-lg bg-[#202c33] border border-[#2a3942] text-xs font-mono text-[#e9edef] min-w-14 text-center">
             {Math.round(scale * 100)}%
           </span>
           <button
             type="button"
             onClick={zoomIn}
             disabled={scale >= 4}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-40"
+            className="p-2 rounded-full bg-[#202c33] hover:bg-[#2a3942] text-[#e9edef] disabled:opacity-40"
             aria-label="Zoom in"
           >
             <ZoomIn className="w-4 h-4" />
@@ -105,7 +105,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
             <button
               type="button"
               onClick={resetZoom}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200"
+              className="p-2 rounded-full bg-[#202c33] hover:bg-[#2a3942] text-[#e9edef]"
               aria-label="Reset zoom"
             >
               <RotateCcw className="w-4 h-4" />
@@ -131,7 +131,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           <a
             href={src}
             download={`photo-${Date.now()}.png`}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200"
+            className="p-2 rounded-full bg-[#202c33] hover:bg-[#2a3942] text-[#e9edef]"
             aria-label="Download photo"
           >
             <Download className="w-4 h-4" />
@@ -139,7 +139,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-white transition"
+            className="p-2 rounded-full bg-[#202c33] hover:bg-rose-600 text-[#e9edef] transition"
             aria-label="Close photo"
           >
             <X className="w-4 h-4" />

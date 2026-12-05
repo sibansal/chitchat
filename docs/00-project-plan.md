@@ -4,10 +4,10 @@ This document records the project plan, scope, and implementation status.
 
 ## 1. Core Requirements
 
-1. **Human-Like AI Chat**: The AI writes natural messages like a real person with typing indicators and conversational pacing.
-2. **LM Studio Chat API**: The backend connects to LM Studio endpoints (`/v1/chat/completions`, `/v1/models`, `/api/v1/models`).
-3. **Draw Things Image API**: The backend connects to Draw Things endpoints (`GET /`, `POST /sdapi/v1/txt2img`).
-4. **Interactive Image Loader**: The UI shows an interactive visual canvas while Draw Things creates an image.
+1. **Human-Like AI Chat**: The AI writes natural messages like a real person with WhatsApp chat bubbles and conversational pacing.
+2. **Multi-Provider Chat APIs**: The backend connects to `lmstudio` or `generic_chat` endpoints (`/v1/chat/completions`, `/v1/models`, `/api/v1/models`, custom JSON endpoints).
+3. **Multi-Provider Image APIs**: The backend connects to `drawthings` or `generic_image` endpoints (`/sdapi/v1/txt2img`, `/v1/images/generations`).
+4. **Simple Image Loader**: The UI shows `ImageLoadingCard` (`public/loading-image.gif` or blurred live preview) while an image generates.
 5. **Multi-User System**: Users sign up, sign in, and keep separate chat threads and token quotas.
 6. **User Gender Onboarding**: The app asks the user for their gender and filters AI personas based on that selection.
 7. **Random AI Personas**: The app offers distinct AI characters and a random picker button.
@@ -32,22 +32,25 @@ This document records the project plan, scope, and implementation status.
 | :--- | :--- | :--- | :--- |
 | Phase 1 | Write plan and ASD-STE100 reference docs | `docs/*.md` | Done |
 | Phase 2 | Set up Node project, PostgreSQL schema, auth, and seed data | `package.json`, `server/db/*`, `server/middleware/*` | Done |
-| Phase 3 | Build LM Studio client, Draw Things client, guardrails, personas, contexts, and admin routes | `server/services/*`, `server/routes/*` | Done |
-| Phase 4 | Build React UI, Interactive Loader canvas, Context Binder, and Admin Panel | `src/*` | Done |
+| Phase 3 | Build Chat and Image clients, guardrails, personas, contexts, and admin routes | `server/services/*`, `server/routes/*` | Done |
+| Phase 4 | Build WhatsApp Dark Mode React UI, Simple Image Loader, Context Binder, and Admin Panel | `src/*` | Done |
 | Phase 5 | Write and run automated tests and production build check | `tests/*` | Done |
 | Phase 6 | Update `docs/` to match final paths and test results | `docs/*.md` | Done |
 
 ## 4. Verification Checklist
 
-- [x] User can register with gender selection and sign in.
-- [x] Persona picker filters by user gender and supports random pick.
-- [x] Chat streams natural replies from LM Studio (with clear offline message if unreachable).
-- [x] Chat sends image requests to Draw Things or generic image APIs and shows the simple GIF or live blurred preview loader.
+- [x] User can register with permanent gender selection (note shown; gender locked after signup) and sign in.
+- [x] Persona picker filters by user gender, supports random pick, and redirects to the existing chat instead of creating duplicate chats with the same AI.
+- [x] Desktop sidebar can be hidden and shown cleanly; token details live in User Settings; clicking AI DP opens WhatsApp-style Contact Info; messages can be deleted one by one.
+- [x] Chat streams natural replies from active Chat AI provider (`lmstudio` or `generic_chat`) with clear offline error messages.
+- [x] Chat sends image requests to active Image API (`drawthings` or `generic_image`) and shows the simple GIF or live blurred preview loader.
 - [x] Context binder saves scenario, pinned facts, and notes per chat thread.
 - [x] Hard safety guardrail blocks severe harm in both `censored` and `private` modes.
 - [x] Uncensored request inside `censored` chat triggers a playful, gender-tailored response.
 - [x] Private chat mode permits mature creative chat inside hard safety limits.
-- [x] Admin panel manages multiple Chat and Image API configs, sizes, custom params, tokens, and guardrails.
+- [x] Admin panel manages multiple Chat and Image API configs, sizes, prompt appends, negative prompts, `Phi 1.618` ratio, tokens, and guardrails.
+- [x] All screens, forms, tabs, inputs, and Admin Panel match WhatsApp Dark Mode colors and `Chitchat - I am all ears` branding with no demo login buttons.
+- [x] Yes/No confirmation modal (`ConfirmDialog`) protects delete actions on API configs, custom personas, facts, chats, and tokens.
 - [x] All 11 Vitest tests pass and Vite + TypeScript production build succeeds.
-- [x] Docker Compose builds and deploys `postgres`, `db-seed`, and `app` containers locally.
-- [x] India-based personas show AI portrait photos, auto-remember facts, allow custom user personas, and cache 1st generated photo as per-user DP.
+- [x] Docker Compose builds and deploys `postgres`, `db-seed`, and `app` containers locally while keeping `chitchat_pgdata` intact.
+- [x] India-based personas show AI portrait photos, auto-remember facts, allow custom user personas, match gender rules, and cache 1st generated photo as per-user DP.

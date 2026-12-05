@@ -79,7 +79,7 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          className="p-1.5 rounded-full text-[#aebac1] hover:text-white hover:bg-[#2a3942]"
         >
           <X className="w-5 h-5" />
         </button>
@@ -87,39 +87,39 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
 
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
         <div>
-          <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+          <label className="block text-xs font-semibold text-[#aebac1] mb-1.5">
             Scenario / Shared Setting
           </label>
           <textarea
             rows={3}
             value={scenario}
             onChange={(e) => setScenario(e.target.value)}
-            placeholder="Example: We are sharing shelter under an awning during a Tokyo downpour after a concert."
-            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            placeholder="Example: Sharing masala chai under an awning during a Bandra rainstorm."
+            className="w-full px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+          <label className="block text-xs font-semibold text-[#aebac1] mb-1.5">
             Pinned Memory Facts
           </label>
           <div className="space-y-2 mb-3">
             {facts.length === 0 ? (
-              <div className="text-xs text-slate-500 italic">No pinned facts yet.</div>
+              <div className="text-xs text-[#8696a0] italic">No pinned facts yet.</div>
             ) : (
               facts.map((fact) => (
                 <div
                   key={fact.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs"
                 >
                   <div className="min-w-0">
-                    <span className="font-semibold text-indigo-300">{fact.label}:</span>{' '}
-                    <span className="text-slate-200">{fact.value}</span>
+                    <span className="font-semibold text-[#00a884]">{fact.label}:</span>{' '}
+                    <span className="text-[#e9edef]">{fact.value}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setConfirmFact(fact)}
-                    className="p-1 text-slate-500 hover:text-rose-400 shrink-0"
+                    className="p-1 text-[#8696a0] hover:text-rose-400 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -134,19 +134,19 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
               placeholder="Key (e.g. Pet)"
-              className="col-span-2 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="col-span-2 px-2.5 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
             />
             <input
               type="text"
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
-              placeholder="Value (e.g. Husky named Sky)"
-              className="col-span-2 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              placeholder="Value (e.g. Bruno)"
+              className="col-span-2 px-2.5 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
             />
             <button
               type="button"
               onClick={addFact}
-              className="flex items-center justify-center rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white"
+              className="flex items-center justify-center rounded-xl bg-[#00a884] hover:bg-[#029070] text-[#111b21]"
               title="Pin Fact"
             >
               <Plus className="w-4 h-4" />
@@ -155,30 +155,30 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+          <label className="block text-xs font-semibold text-[#aebac1] mb-1.5">
             Reference Notes / Backstory
           </label>
           <textarea
             rows={5}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Paste notes, character lore, or project context that the AI should remember..."
-            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            placeholder="Add notes, backstory, or context you want remembered..."
+            className="w-full px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
           />
         </div>
 
         {status && (
-          <div className="px-3 py-2 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs">
+          <div className="px-3 py-2 rounded-lg bg-[#00a884]/15 border border-[#00a884]/30 text-[#00a884] text-xs">
             {status}
           </div>
         )}
       </div>
 
-      <div className="p-4 border-t border-slate-800 flex justify-end gap-2">
+      <div className="p-4 border-t border-[#2a3942] bg-[#202c33]/40 flex justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 hover:text-white"
+          className="px-4 py-2 rounded-full text-xs font-medium bg-[#2a3942] text-[#e9edef] hover:bg-[#3b4a54]"
         >
           Close
         </button>

@@ -103,18 +103,18 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
         <form onSubmit={handleSubmit} className="space-y-4">
           {tab === 'login' ? (
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label className="block text-xs font-medium text-[#aebac1] mb-1.5">
                 Username or Email
               </label>
               <div className="relative">
-                <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <UserIcon className="w-4 h-4 text-[#8696a0] absolute left-3 top-3" />
                 <input
                   type="text"
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="username or email"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-9 pr-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                 />
               </div>
             </div>
@@ -122,18 +122,18 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">Username</label>
+                  <label className="block text-xs font-medium text-[#aebac1] mb-1.5">Username</label>
                   <input
                     type="text"
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="jordan"
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label className="block text-xs font-medium text-[#aebac1] mb-1.5">
                     Display Name
                   </label>
                   <input
@@ -142,28 +142,28 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Jordan"
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
+                <label className="block text-xs font-medium text-[#aebac1] mb-1.5">Email</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                  <Mail className="w-4 h-4 text-[#8696a0] absolute left-3 top-3" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="jordan@example.com"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full pl-9 pr-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-[#aebac1] mb-1.5">
                   Your Gender (personalizes AI personas & chat style)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -174,25 +174,28 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                       onClick={() => setGender(opt.value)}
                       className={`text-left p-2.5 rounded-xl border transition ${
                         gender === opt.value
-                          ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                          ? 'bg-[#005c4b] border-[#00a884] text-[#e9edef]'
+                          : 'bg-[#202c33] border-[#2a3942] text-[#8696a0] hover:border-[#3b4a54]'
                       }`}
                     >
-                      <div className="text-xs font-semibold">{opt.label}</div>
-                      <div className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                      <div className="text-xs font-semibold text-[#e9edef]">{opt.label}</div>
+                      <div className="text-[11px] text-[#aebac1] leading-tight mt-0.5">
                         {opt.hint}
                       </div>
                     </button>
                   ))}
                 </div>
+                <p className="mt-2 text-xs text-[#ffd279]">
+                  Note: Gender cannot be changed after signup. Choose carefully.
+                </p>
               </div>
             </>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+            <label className="block text-xs font-medium text-[#aebac1] mb-1.5">Password</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+              <Lock className="w-4 h-4 text-[#8696a0] absolute left-3 top-3" />
               <input
                 type="password"
                 required
@@ -200,7 +203,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full pl-9 pr-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
               />
             </div>
           </div>

@@ -19,6 +19,7 @@ import { PersonaAvatar } from './PersonaAvatar';
 interface PersonaPickerProps {
   userId: string;
   userGender: Gender;
+  existingChats?: ChatSummary[];
   onClose?: () => void;
   onChatCreated: (chat: ChatSummary) => void;
 }
@@ -31,11 +32,12 @@ const GENDER_LABEL: Record<Gender, string> = {
   prefer_not_to_say: 'All Genders',
 };
 
-const COLOR_SWATCHES = ['#f59e0b', '#38bdf8', '#10b981', '#f43f5e', '#ec4899', '#a855f7', '#6366f1'];
+const COLOR_SWATCHES = ['#00a884', '#38bdf8', '#f59e0b', '#f43f5e', '#ec4899', '#a855f7', '#6366f1'];
 
 export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   userId,
   userGender,
+  existingChats = [],
   onClose,
   onChatCreated,
 }) => {
@@ -57,9 +59,16 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   const [newFaceDesc, setNewFaceDesc] = useState('');
   const [newOpener, setNewOpener] = useState('');
   const [newEmoji, setNewEmoji] = useState('✨');
-  const [newColor, setNewColor] = useState('#6366f1');
+  const [newColor, setNewColor] = useState('#00a884');
   const [submittingCustom, setSubmittingCustom] = useState(false);
   const [confirmDeletePersona, setConfirmDeletePersona] = useState<Persona | null>(null);
+
+  const existingChatByPersona = new Map<string, ChatSummary>();
+  for (const chat of existingChats) {
+    if (!existingChatByPersona.has(chat.persona_id)) {
+      existingChatByPersona.set(chat.persona_id, chat);
+    }
+  }
 
   useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
 
@@ -80,6 +89,12 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   }, [userGender, showAll]);
 
   async function startWithPersona(persona: Persona) {
+    const existing = existingChatByPersona.get(persona.id);
+    if (existing) {
+      onChatCreated(existing);
+      return;
+    }
+
     setCreatingId(persona.id);
     setError(null);
     try {
@@ -100,6 +115,12 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   async function pickRandomPersona() {
     setError(null);
     try {
+      const freshPool = personas.filter((p) => !existingChatByPersona.has(p.id));
+      if (freshPool.length > 0) {
+        const picked = freshPool[Math.floor(Math.random() * freshPool.length)];
+        await startWithPersona(picked);
+        return;
+      }
       const res = await personasApi.random(showAll);
       await startWithPersona(res.persona);
     } catch (err) {
@@ -194,7 +215,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
+                className="p-2 rounded-full text-[#aebac1] hover:text-white hover:bg-[#2a3942]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -215,7 +236,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Name</label>
+                <label className="block text-xs text-[#aebac1] mb-1">Name</label>
                 <input
                   type="text"
                   required
@@ -223,17 +244,17 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g. Riya Verma"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm sm:text-xs text-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Persona Gender</label>
+                <label className="block text-xs text-[#aebac1] mb-1">Persona Gender</label>
                 <select
                   value={newGender}
                   onChange={(e) =>
                     setNewGender(e.target.value as 'woman' | 'man' | 'trans' | 'non_binary')
                   }
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm sm:text-xs text-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] focus:outline-none focus:border-[#00a884]"
                 >
                   <option value="woman">Woman</option>
                   <option value="man">Man</option>
@@ -244,7 +265,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Short Tagline</label>
+              <label className="block text-xs text-[#aebac1] mb-1">Short Tagline</label>
               <input
                 type="text"
                 required
@@ -252,12 +273,12 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                 value={newTagline}
                 onChange={(e) => setNewTagline(e.target.value)}
                 placeholder="e.g. Delhi rooftop filmmaker & coffee snob"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm sm:text-xs text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Personality & Backstory</label>
+              <label className="block text-xs text-[#aebac1] mb-1">Personality & Backstory</label>
               <textarea
                 rows={3}
                 required
@@ -265,13 +286,13 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                 value={newBio}
                 onChange={(e) => setNewBio(e.target.value)}
                 placeholder="Describe how they talk, their city, quirks, and hobbies..."
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm sm:text-xs text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">
+                <label className="block text-xs text-[#aebac1] mb-1">
                   Traits (comma separated)
                 </label>
                 <input
@@ -279,11 +300,11 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                   value={newTraits}
                   onChange={(e) => setNewTraits(e.target.value)}
                   placeholder="Delhi, Witty, Night Owl"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm sm:text-xs text-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">
+                <label className="block text-xs text-[#aebac1] mb-1">
                   Face / Look Description (optional, used for photos)
                 </label>
                 <input
@@ -291,13 +312,13 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                   value={newFaceDesc}
                   onChange={(e) => setNewFaceDesc(e.target.value)}
                   placeholder="e.g. 26-year-old Indian woman, curly hair, warm smile"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm sm:text-xs text-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">
+              <label className="block text-xs text-[#aebac1] mb-1">
                 Opening Greeting Message (optional)
               </label>
               <input
@@ -305,22 +326,22 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                 value={newOpener}
                 onChange={(e) => setNewOpener(e.target.value)}
                 placeholder="Hey! Just got home, how was your day?"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm sm:text-xs text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Badge Emoji</label>
+                <label className="block text-xs text-[#aebac1] mb-1">Badge Emoji</label>
                 <input
                   type="text"
                   value={newEmoji}
                   onChange={(e) => setNewEmoji(e.target.value)}
-                  className="w-20 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-center text-base text-white"
+                  className="w-20 px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-center text-base text-[#e9edef]"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Accent Color</label>
+                <label className="block text-xs text-[#aebac1] mb-1">Accent Color</label>
                 <div className="flex gap-2 pt-1">
                   {COLOR_SWATCHES.map((col) => (
                     <button
@@ -341,14 +362,14 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
               <button
                 type="button"
                 onClick={() => setCreateMode(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200"
+                className="px-4 py-2.5 rounded-full bg-[#2a3942] text-xs font-semibold text-[#e9edef]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submittingCustom}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-xs font-semibold text-white disabled:opacity-50"
+                className="px-5 py-2.5 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21] disabled:opacity-50"
               >
                 {submittingCustom ? 'Creating...' : 'Save Personality'}
               </button>
@@ -356,7 +377,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
           </form>
         ) : (
           <>
-            <div className="px-4 sm:px-6 py-3 bg-slate-950/60 border-b border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-2.5 items-center">
+            <div className="px-4 sm:px-6 py-3 bg-[#111b21] border-b border-[#2a3942] grid grid-cols-1 md:grid-cols-3 gap-2.5 items-center">
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -412,24 +433,25 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
               </div>
             </div>
 
-            <div className="px-4 sm:px-6 py-2 bg-slate-900/50 border-b border-slate-800/70 text-[11px] text-slate-400">
+            <div className="px-4 sm:px-6 py-2 bg-[#0b141a]/60 border-b border-[#202c33] text-[11px] text-[#8696a0]">
               {mode === 'censored'
-                ? 'Censored Mode: Safe PG-13 chat. First photo you ask for becomes their DP in your browser.'
+                ? 'Safe Mode: Friendly PG-13 chat. First photo you ask for becomes their DP in your browser.'
                 : 'Private Mode: Unfiltered mature creative chat inside hard safety rules.'}
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {loading ? (
-                <div className="col-span-full py-12 text-center text-sm text-slate-400">
+                <div className="col-span-full py-12 text-center text-sm text-[#8696a0]">
                   Loading personalities...
                 </div>
               ) : (
                 personas.map((p) => {
                   const customDp = getUserPersonaDp(userId, p.id);
+                  const existingChat = existingChatByPersona.get(p.id);
                   return (
                     <div
                       key={p.id}
-                      className="group bg-slate-950/70 border border-slate-800 hover:border-indigo-500/60 rounded-2xl p-4 flex flex-col justify-between transition"
+                      className="group bg-[#202c33]/70 border border-[#2a3942] hover:border-[#00a884]/70 rounded-2xl p-4 flex flex-col justify-between transition"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2 mb-3">
@@ -441,20 +463,25 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                               accentColor={p.accent_color}
                               sizeClass="w-14 h-14"
                               textClass="text-2xl"
-                              roundedClass="rounded-2xl"
+                              roundedClass="rounded-full"
                             />
                             <div className="min-w-0">
-                              <h3 className="text-sm font-bold text-white truncate">{p.name}</h3>
-                              <p className="text-[11px] text-slate-400 leading-snug">{p.tagline}</p>
+                              <h3 className="text-sm font-bold text-[#e9edef] truncate">{p.name}</h3>
+                              <p className="text-[11px] text-[#8696a0] leading-snug">{p.tagline}</p>
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0">
+                            {existingChat && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2a3942] text-[#e9edef]">
+                                Existing chat
+                              </span>
+                            )}
                             {p.is_custom ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#00a884]/20 text-[#00a884]">
                                 Custom
                               </span>
                             ) : p.recommended ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#005c4b] text-[#e9edef]">
                                 Match
                               </span>
                             ) : null}
@@ -462,7 +489,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                               <button
                                 type="button"
                                 onClick={() => resetUserPersonaDp(userId, p.id)}
-                                className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-white"
+                                className="inline-flex items-center gap-1 text-[10px] text-[#8696a0] hover:text-[#e9edef]"
                                 title="Reset to default avatar"
                               >
                                 <RotateCcw className="w-2.5 h-2.5" />
@@ -472,13 +499,13 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-300 leading-relaxed mb-3">{p.bio}</p>
+                        <p className="text-xs text-[#aebac1] leading-relaxed mb-3">{p.bio}</p>
 
                         <div className="flex flex-wrap gap-1.5 mb-4">
                           {p.traits.map((trait) => (
                             <span
                               key={trait}
-                              className="px-2 py-0.5 rounded-md text-[10px] bg-slate-900 border border-slate-800 text-slate-400"
+                              className="px-2 py-0.5 rounded-full text-[10px] bg-[#111b21] border border-[#2a3942] text-[#8696a0]"
                             >
                               {trait}
                             </span>
@@ -491,15 +518,19 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                           type="button"
                           disabled={creatingId === p.id}
                           onClick={() => startWithPersona(p)}
-                          className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#202c33] hover:bg-[#00a884] hover:text-[#111b21] text-[#e9edef] transition disabled:opacity-50"
+                          className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#2a3942] hover:bg-[#00a884] hover:text-[#111b21] text-[#e9edef] transition disabled:opacity-50"
                         >
-                          {creatingId === p.id ? 'Opening...' : `Message ${p.name}`}
+                          {creatingId === p.id
+                            ? 'Opening...'
+                            : existingChat
+                              ? `Open Chat with ${p.name}`
+                              : `Message ${p.name}`}
                         </button>
                         {p.is_custom && (
                           <button
                             type="button"
                             onClick={() => setConfirmDeletePersona(p)}
-                            className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-rose-400"
+                            className="p-2.5 rounded-full bg-[#111b21] border border-[#2a3942] text-[#8696a0] hover:text-rose-400"
                             title="Delete custom persona"
                           >
                             <Trash2 className="w-4 h-4" />

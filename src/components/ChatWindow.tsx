@@ -5,10 +5,12 @@ import {
   Camera,
   CheckCheck,
   Lock,
+  PanelLeftOpen,
   Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { chatsApi } from '../api/client';
 import type { ChatContext, ChatMessage, ChatMode, ChatSummary, Persona } from '../types';
@@ -18,15 +20,19 @@ import {
   setUserPersonaDp,
   subscribeDpUpdates,
 } from '../utils/dpCache';
+import { ConfirmDialog } from './ConfirmDialog';
 import { ContextBinderDrawer } from './ContextBinderDrawer';
 import { ImageLightbox } from './ImageLightbox';
 import { ImageLoadingCard } from './ImageLoadingCard';
 import { PersonaAvatar } from './PersonaAvatar';
+import { PersonaProfileDrawer } from './PersonaProfileDrawer';
 
 interface ChatWindowProps {
   chatId: string;
   userId: string;
   onBackMobile: () => void;
+  desktopSidebarHidden?: boolean;
+  onShowSidebarDesktop?: () => void;
   onChatUpdated: (updated: Partial<ChatSummary>) => void;
   onQuotaUpdated: (tokensUsed: number, imageCreditsUsed?: number) => void;
 }
@@ -41,6 +47,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
   userId,
   onBackMobile,
+  desktopSidebarHidden,
+  onShowSidebarDesktop,
   onChatUpdated,
   onQuotaUpdated,
 }) => {
@@ -58,6 +66,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [isSendingPhoto, setIsSendingPhoto] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [confirmDeleteMessage, setConfirmDeleteMessage] = useState<ChatMessage | null>(null);
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +104,22 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingText, isSendingPhoto]);
+
+  async function handleDeleteMessage(messageId: string) {
+    if (!chat) return;
+    setError(null);
+    try {
+      await chatsApi.deleteMessage(chat.id, messageId);
+      setMessages((prev) => {
+        const next = prev.filter((m) => m.id !== messageId);
+        const last = next[next.length - 1];
+        onChatUpdated({ id: chat.id, last_message: last?.content ?? null });
+        return next;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete message.');
+    }
+  }
 
   async function toggleChatMode(nextMode: ChatMode) {
     if (!chat || chat.mode === nextMode) return;
@@ -173,7 +199,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onQuotaUpdated(doneData.tokensUsed);
         chatsApi
           .get(chat.id)
-          .then((res) => setContext(res.context))
+          .then((res) => {
+            setContext(res.context);
+            setMessages(res.messages);
+          })
           .catch(() => {});
       },
       onError(errMsg) {
@@ -220,30 +249,50 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <PersonaAvatar
-            name={persona.name}
-            avatarUrl={effectiveAvatarUrl}
-            avatarEmoji={persona.avatar_emoji}
-            accentColor={persona.accent_color}
-            sizeClass="w-10 h-10"
-            textClass="text-lg"
-            roundedClass="rounded-full"
-          />
+          {desktopSidebarHidden && onShowSidebarDesktop && (
+            <button
+              type="button"
+              onClick={onShowSidebarDesktop}
+              className="hidden md:inline-flex p-2 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white shrink-0"
+              title="Show sidebar"
+              aria-label="Show sidebar"
+            >
+              <PanelLeftOpen className="w-5 h-5" />
+            </button>
+          )}
 
-          <div className="min-w-0">
-            <h2 className="text-[15px] font-medium text-[#e9edef] truncate leading-tight">
-              {persona.name}
-            </h2>
-            <div className="text-xs truncate leading-tight mt-0.5">
-              {streamingText !== null ? (
-                <span className="text-[#00a884] font-medium">typing...</span>
-              ) : isSendingPhoto ? (
-                <span className="text-[#00a884] font-medium">taking a photo...</span>
-              ) : (
-                <span className="text-[#8696a0]">online</span>
-              )}
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            className="flex items-center gap-2.5 min-w-0 text-left rounded-lg px-1 py-0.5 hover:bg-[#2a3942]/60 transition"
+            title={`View ${persona.name} profile`}
+            aria-label={`View ${persona.name} profile`}
+          >
+            <PersonaAvatar
+              name={persona.name}
+              avatarUrl={effectiveAvatarUrl}
+              avatarEmoji={persona.avatar_emoji}
+              accentColor={persona.accent_color}
+              sizeClass="w-10 h-10"
+              textClass="text-lg"
+              roundedClass="rounded-full"
+            />
+
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-medium text-[#e9edef] truncate leading-tight">
+                {persona.name}
+              </h2>
+              <div className="text-xs truncate leading-tight mt-0.5">
+                {streamingText !== null ? (
+                  <span className="text-[#00a884] font-medium">typing...</span>
+                ) : isSendingPhoto ? (
+                  <span className="text-[#00a884] font-medium">taking a photo...</span>
+                ) : (
+                  <span className="text-[#8696a0]">online • tap for info</span>
+                )}
+              </div>
             </div>
-          </div>
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -318,13 +367,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           const showTail = prevRole !== msg.role;
           const timeLabel = formatMessageTime(msg.created_at);
 
+          const canDeleteMsg = !msg.id.startsWith('temp-');
+
           return (
             <div
               key={msg.id}
-              className={`flex ${isUser ? 'justify-end' : 'justify-start'} ${
+              className={`group flex items-center gap-1.5 ${isUser ? 'justify-end' : 'justify-start'} ${
                 showTail ? 'pt-1.5' : ''
               }`}
             >
+              {isUser && canDeleteMsg && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteMessage(msg)}
+                  className="opacity-65 md:opacity-0 md:group-hover:opacity-100 p-1.5 rounded-full text-[#8696a0] hover:bg-[#202c33] hover:text-rose-400 transition shrink-0"
+                  title="Delete message"
+                  aria-label="Delete message"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+
               <div
                 className={`relative max-w-[85%] sm:max-w-[70%] rounded-lg px-2.5 py-1.5 text-[14.2px] leading-[1.38] shadow-sm text-[#e9edef] ${
                   isUser
@@ -378,6 +441,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   </div>
                 )}
               </div>
+
+              {!isUser && canDeleteMsg && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteMessage(msg)}
+                  className="opacity-65 md:opacity-0 md:group-hover:opacity-100 p-1.5 rounded-full text-[#8696a0] hover:bg-[#202c33] hover:text-rose-400 transition shrink-0"
+                  title="Delete message"
+                  aria-label="Delete message"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           );
         })}
@@ -460,6 +535,32 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           initialContext={context}
           onClose={() => setContextOpen(false)}
           onSaved={(next) => setContext(next)}
+        />
+      )}
+
+      {profileOpen && (
+        <PersonaProfileDrawer
+          userId={userId}
+          persona={persona}
+          chatMode={chat.mode}
+          onClose={() => setProfileOpen(false)}
+          onZoomPhoto={(url) => setZoomPhotoUrl(url)}
+          onOpenContext={() => setContextOpen(true)}
+        />
+      )}
+
+      {confirmDeleteMessage && (
+        <ConfirmDialog
+          title="Delete Message?"
+          message="Do you want to delete this message from the conversation?"
+          confirmLabel="Yes, Delete"
+          cancelLabel="No"
+          onConfirm={() => {
+            const id = confirmDeleteMessage.id;
+            setConfirmDeleteMessage(null);
+            void handleDeleteMessage(id);
+          }}
+          onCancel={() => setConfirmDeleteMessage(null)}
         />
       )}
 

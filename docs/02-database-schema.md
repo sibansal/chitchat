@@ -31,7 +31,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `email` (TEXT UNIQUE): User email address.
 - `password_hash` (TEXT): Scrypt password hash (`salt:hash`).
 - `display_name` (TEXT): Name shown in chats.
-- `gender` (TEXT): `woman`, `man`, `non_binary`, or `prefer_not_to_say`.
+- `gender` (TEXT): `woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`.
 - `role` (TEXT): `user` or `admin`.
 - `token_quota` (INTEGER): Maximum monthly/allocated token budget.
 - `tokens_used` (INTEGER): Total tokens spent by this user.
@@ -106,7 +106,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `face_description` (TEXT): Consistent physical and facial description used when `keep_face_same` is enabled.
 - `created_by_user_id` (TEXT FK -> `users.id`): Creator user ID for custom personas, or NULL for system personas.
 - `accent_color` (TEXT): Hex color for UI styling.
-- `persona_gender` (TEXT): `woman`, `man`, or `non_binary`.
+- `persona_gender` (TEXT): `woman`, `man`, `trans`, or `non_binary`.
 - `target_user_genders` (TEXT): JSON array of recommended user genders.
 - `traits_json` (TEXT): JSON array of personality tags.
 - `system_prompt` (TEXT): Human-like conversational instructions.

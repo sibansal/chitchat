@@ -9,10 +9,10 @@ All documents in this folder follow the **ASD-STE100** (Simplified Technical Eng
 2. [00-project-plan.md](./00-project-plan.md) - Project plan, feature requirements, and task checklist.
 3. [01-architecture.md](./01-architecture.md) - System architecture, folder layout, and request flow.
 4. [02-database-schema.md](./02-database-schema.md) - PostgreSQL tables, columns, and seed scripts.
-5. [03-api-integrations.md](./03-api-integrations.md) - LM Studio API and Draw Things API specifications.
+5. [03-api-integrations.md](./03-api-integrations.md) - Chat and Image API configuration specifications (`lmstudio`, `generic_chat`, `drawthings`, `generic_image`).
 6. [04-guardrails-and-personas.md](./04-guardrails-and-personas.md) - Guardrail rules, gender-based playful replies, and persona catalog.
-7. [05-frontend-and-visuals.md](./05-frontend-and-visuals.md) - Frontend screens, simple image loading card, and Admin Panel.
-8. [06-runbook-and-testing.md](./06-runbook-and-testing.md) - Setup steps, run commands, and test instructions.
+7. [05-frontend-and-visuals.md](./05-frontend-and-visuals.md) - WhatsApp Dark Mode screens, forms, image loader, and Admin Panel.
+8. [06-runbook-and-testing.md](./06-runbook-and-testing.md) - Setup steps, run commands, safe container rebuilds, and test instructions.
 
 ## ASD-STE100 Rules for Contributors
 

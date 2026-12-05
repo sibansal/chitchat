@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Lock, MessageSquarePlus } from 'lucide-react';
+import { Lock, MessageSquarePlus, PanelLeftOpen } from 'lucide-react';
 import { authApi, chatsApi, getStoredToken, setStoredToken } from './api/client';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthView } from './components/AuthView';
 import { ChatSidebar } from './components/ChatSidebar';
 import { ChatWindow } from './components/ChatWindow';
 import { PersonaPicker } from './components/PersonaPicker';
-import type { ChatSummary, Gender, User } from './types';
+import { UserSettingsModal } from './components/UserSettingsModal';
+import type { ChatSummary, User } from './types';
 
 export function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -15,6 +16,8 @@ export function App() {
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<'chat' | 'admin'>('chat');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [userSettingsOpen, setUserSettingsOpen] = useState(false);
+  const [desktopSidebarHidden, setDesktopSidebarHidden] = useState(false);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -48,12 +51,6 @@ export function App() {
       refreshChats(true).catch(() => {});
     }
   }, [user?.id]);
-
-  async function handleChangeGender(nextGender: Gender) {
-    if (!user) return;
-    const res = await authApi.updateProfile({ gender: nextGender });
-    setUser(res.user);
-  }
 
   async function handleDeleteChat(chatId: string) {
     await chatsApi.remove(chatId);
@@ -94,9 +91,9 @@ export function App() {
   return (
     <div className="h-[100dvh] w-full bg-[#0b141a] text-[#e9edef] flex overflow-hidden">
       <div
-        className={`${
-          showMobileList ? 'flex w-full' : 'hidden'
-        } md:flex md:w-84 lg:w-96 shrink-0 h-full`}
+        className={`${showMobileList ? 'flex w-full' : 'hidden'} ${
+          desktopSidebarHidden ? 'md:hidden' : 'md:flex'
+        } md:w-84 lg:w-96 shrink-0 h-full`}
       >
         <ChatSidebar
           user={user}
@@ -109,7 +106,8 @@ export function App() {
           }}
           onNewChat={() => setPickerOpen(true)}
           onDeleteChat={handleDeleteChat}
-          onChangeGender={handleChangeGender}
+          onHideSidebarDesktop={() => setDesktopSidebarHidden(true)}
+          onOpenUserSettings={() => setUserSettingsOpen(true)}
           onOpenAdmin={() => setActiveView('admin')}
           onLogout={handleLogout}
         />
@@ -124,12 +122,16 @@ export function App() {
           <AdminPanel
             onBackToChat={() => setActiveView('chat')}
             onOpenMobileMenu={() => setActiveView('chat')}
+            desktopSidebarHidden={desktopSidebarHidden}
+            onShowSidebarDesktop={() => setDesktopSidebarHidden(false)}
           />
         ) : activeChatId ? (
           <ChatWindow
             chatId={activeChatId}
             userId={user.id}
             onBackMobile={() => setActiveChatId(null)}
+            desktopSidebarHidden={desktopSidebarHidden}
+            onShowSidebarDesktop={() => setDesktopSidebarHidden(false)}
             onChatUpdated={(updated) => {
               setChats((prev) =>
                 prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c))
@@ -151,7 +153,19 @@ export function App() {
             }}
           />
         ) : (
-          <main className="flex-1 flex flex-col items-center justify-center p-8 bg-[#222e35] border-b-[6px] border-[#00a884] text-center">
+          <main className="flex-1 flex flex-col items-center justify-center p-8 bg-[#222e35] border-b-[6px] border-[#00a884] text-center relative">
+            {desktopSidebarHidden && (
+              <button
+                type="button"
+                onClick={() => setDesktopSidebarHidden(false)}
+                className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#202c33] border border-[#2a3942] text-xs font-medium text-[#e9edef] hover:bg-[#2a3942] absolute top-4 left-4 transition"
+                title="Show sidebar"
+                aria-label="Show sidebar"
+              >
+                <PanelLeftOpen className="w-4 h-4 text-[#00a884]" />
+                Show Sidebar
+              </button>
+            )}
             <div className="max-w-md space-y-5">
               <div className="w-20 h-20 mx-auto rounded-full bg-[#2a3942] border border-[#3b4a54] flex items-center justify-center shadow-lg">
                 <MessageSquarePlus className="w-9 h-9 text-[#00a884]" />
@@ -183,12 +197,24 @@ export function App() {
         <PersonaPicker
           userId={user.id}
           userGender={user.gender}
+          existingChats={chats}
           onClose={() => setPickerOpen(false)}
           onChatCreated={async (created) => {
             setPickerOpen(false);
             await refreshChats(false);
             setActiveChatId(created.id);
             setActiveView('chat');
+          }}
+        />
+      )}
+
+      {userSettingsOpen && (
+        <UserSettingsModal
+          user={user}
+          onClose={() => setUserSettingsOpen(false)}
+          onLogout={() => {
+            setUserSettingsOpen(false);
+            handleLogout();
           }}
         />
       )}

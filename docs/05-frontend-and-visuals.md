@@ -4,22 +4,25 @@ This document defines the mobile-first user interface screens, photo lightbox, a
 
 ## 1. WhatsApp Dark Mode Layout and Core Screens
 
-All screens use `100dvh` height, WhatsApp dark colors (`#0b141a`, `#111b21`, `#202c33`, `#005c4b`, `#00a884`), and safe-area bottom padding on mobile phones.
+All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height where full-screen, WhatsApp dark colors (`#0b141a`, `#111b21`, `#202c33`, `#2a3942`, `#005c4b`, `#00a884`, `#e9edef`, `#8696a0`), and safe-area bottom padding on mobile phones.
 
 1. **Auth View (`AuthView.tsx`)**:
    - Shows the `Chitchat - I am all ears` branding.
    - Supports Sign In and Sign Up tabs without demo login buttons.
-   - Sign Up asks for display name, username, email, password, and **gender**.
+   - Sign Up asks for display name, username, email, password, and **gender**, with a clear note that gender cannot be changed after signup (`PATCH /api/auth/profile` returns HTTP `403` on gender change).
 2. **Persona Picker (`PersonaPicker.tsx`)**:
    - Opens as a full-screen contact sheet on mobile and a modal on desktop.
    - Shows India-based personas with circular portrait photos (`PersonaAvatar.tsx`), matched by gender (`man` -> women, `woman` -> men, `trans` -> men) plus custom user personas.
+   - Prevents duplicate chats with the same AI (`POST /api/chats` returns the previous chat, and the picker redirects straight to it).
    - Includes a **Create** form for custom personalities, a **Show Anyone** toggle, a **Reset DP** action, and a **Random** button.
    - Lets the user choose `Safe` (`censored`) or `Private` mode before starting.
-3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx`)**:
+3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx` + `UserSettingsModal.tsx` + `PersonaProfileDrawer.tsx`)**:
    - On mobile, shows the full-screen WhatsApp chat list (`ChatSidebar.tsx`) with search, mode filters (`All`, `Safe`, `Private`), and a floating green new-chat button.
    - Selecting a chat opens the full-screen `ChatWindow.tsx` with a mobile back arrow (`ArrowLeft`).
-   - On desktop (`md:` and up), displays the classic two-pane WhatsApp Web split layout.
-   - Messages render on the dark doodle wallpaper (`.wa-wallpaper`) with bubble tails, timestamps, and blue read ticks (`CheckCheck`).
+   - On desktop (`md:` and up), shows the classic two-pane WhatsApp Web split layout and lets the user hide and show the left sidebar.
+   - Places token usage, image credit quotas, account details, and the locked gender note inside `UserSettingsModal.tsx`.
+   - Opens `PersonaProfileDrawer.tsx` like WhatsApp Contact Info when the user clicks the AI DP (or name header), showing large DP, About/bio, personality traits, custom DP reset, and mode details.
+   - Messages render on the dark doodle wallpaper (`.wa-wallpaper`) with bubble tails, timestamps, blue read ticks (`CheckCheck`), and one-by-one message deletion (`DELETE /api/chats/:id/messages/:messageId` with `ConfirmDialog.tsx`).
    - Bottom composer provides a camera toggle to ask for a photo naturally with no exposed AI settings or prompts.
    - Clicking any received photo opens `ImageLightbox`.
 4. **Photo Lightbox (`ImageLightbox.tsx`)**:
@@ -28,16 +31,17 @@ All screens use `100dvh` height, WhatsApp dark colors (`#0b141a`, `#111b21`, `#2
 5. **Per-User Browser DP Cache (`dpCache.ts`)**:
    - Keeps default persona avatar photos on the server.
    - Automatically saves a user's first generated photo for a persona into browser `localStorage` as that user's DP for that persona.
-5. **Context Binder Drawer (`ContextBinderDrawer.tsx`)**:
+6. **Context Binder Drawer (`ContextBinderDrawer.tsx`)**:
    - Slides open from the top bar of any chat thread.
    - Lets the user edit **Scenario**, add/remove **Pinned Facts**, and store **Reference Notes**.
-6. **Admin Panel (`AdminPanel.tsx`)**:
+7. **Admin Panel (`AdminPanel.tsx`)**:
    - Accessible only to users with `role = 'admin'`.
+   - Uses the WhatsApp Dark Mode palette (`#0b141a`, `#111b21`, `#202c33`, `#2a3942`, `#00a884`, `#005c4b`, `#e9edef`, `#8696a0`) across all tabs, cards, tables, forms, inputs, and buttons.
    - Tab 1: **AI API Configs** — create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
    - Tab 2: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
    - Tab 3: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
-7. **Delete Confirmation (`ConfirmDialog.tsx`)**:
-   - Prompts the user with **Yes** or **No** before deleting any API config, custom persona prompt, pinned fact, conversation, or API token.
+8. **Delete Confirmation (`ConfirmDialog.tsx`)**:
+   - Uses WhatsApp Dark Mode dialog surfaces (`#202c33`, `#2a3942`, `#e9edef`) and prompts the user with **Yes** or **No** before deleting any API config, custom persona prompt, pinned fact, single message, conversation, or API token.
 
 ## 2. Simple Image Loading Card (`ImageLoadingCard.tsx`)
 

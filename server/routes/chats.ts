@@ -132,6 +132,16 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
+    // One chat per user + AI persona: return existing conversation instead of creating duplicates.
+    const existingChat = await db.queryOne<Record<string, unknown>>(
+      'SELECT * FROM chats WHERE user_id = $1 AND persona_id = $2 ORDER BY updated_at DESC LIMIT 1',
+      [req.user!.id, persona.id]
+    );
+    if (existingChat) {
+      res.status(200).json({ chat: existingChat, existing: true });
+      return;
+    }
+
     const chatId = randomUUID();
     const now = new Date().toISOString();
     const title = parsed.data.title?.trim() || `${persona.name} Chat`;
@@ -201,6 +211,7 @@ export function createChatsRouter(db: DbClient): Router {
         accent_color: persona.accent_color,
         persona_gender: persona.persona_gender,
         traits: JSON.parse(persona.traits_json),
+        is_custom: Boolean(persona.created_by_user_id),
       },
       context: {
         scenario: contextRow?.scenario ?? '',
@@ -250,6 +261,25 @@ export function createChatsRouter(db: DbClient): Router {
       res.status(404).json({ error: 'Chat thread not found.' });
       return;
     }
+    res.json({ ok: true });
+  });
+
+  router.delete('/:id/messages/:messageId', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const chat = await getUserChatById(db, String(req.params.id), req.user!.id);
+    if (!chat) {
+      res.status(404).json({ error: 'Chat thread not found.' });
+      return;
+    }
+
+    const result = await db.execute('DELETE FROM messages WHERE id = $1 AND chat_id = $2', [
+      String(req.params.messageId),
+      chat.id,
+    ]);
+    if (result.rowCount === 0) {
+      res.status(404).json({ error: 'Message not found.' });
+      return;
+    }
+
     res.json({ ok: true });
   });
 

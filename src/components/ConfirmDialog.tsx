@@ -35,10 +35,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             <AlertTriangle className="w-5 h-5 text-rose-400" />
           </div>
           <div>
-            <h3 id="confirm-dialog-title" className="text-sm font-bold text-white">
+            <h3 id="confirm-dialog-title" className="text-sm font-bold text-[#e9edef]">
               {title}
             </h3>
-            <p className="text-xs text-slate-300 mt-1 leading-relaxed">{message}</p>
+            <p className="text-xs text-[#aebac1] mt-1 leading-relaxed">{message}</p>
           </div>
         </div>
 
@@ -46,14 +46,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition"
+            className="px-4 py-2 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-xs font-semibold text-[#e9edef] transition"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition"
+            className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition"
           >
             {confirmLabel}
           </button>

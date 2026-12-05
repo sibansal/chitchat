@@ -9,8 +9,8 @@ ChitChat uses a client-server architecture inside Docker containers with one Pos
 ```text
 +-----------------------+        HTTP / SSE        +-------------------------+
 |   React + Vite UI     | <----------------------> |   Express API Server    |
-|  - Chat Workspace     |                          |  - Auth & JWT Sessions  |
-|  - Interactive Loader |                          |  - Guardrail Engine     |
+|  - WhatsApp Chat UI   |                          |  - Auth & JWT Sessions  |
+|  - Simple Img Loader  |                          |  - Guardrail Engine     |
 |  - Context Binder     |                          |  - Token Meter          |
 |  - Admin Panel        |                          |  - Admin Controller     |
 +-----------------------+                          +----+--------+--------+--+
@@ -18,8 +18,8 @@ ChitChat uses a client-server architecture inside Docker containers with one Pos
                          +------------------------------+        |        +------------------------+
                          v                                       v                                 v
               +--------------------+                  +---------------------+           +-------------------+
-              | PostgreSQL 17 DB   |                  |  LM Studio Server   |           | Draw Things Server|
-              | chitchat-postgres  |                  | host.docker.internal|           | host.docker.internal|
+              | PostgreSQL 17 DB   |                  | Chat AI Provider(s) |           | Image Provider(s) |
+              | chitchat-postgres  |                  | lmstudio / generic  |           | drawthings/generic|
               +--------------------+                  +---------------------+           +-------------------+
 ```
 
@@ -76,13 +76,15 @@ chitchat/
 │       ├── AuthView.tsx            # Sign in and sign up with gender picker
 │       ├── PersonaAvatar.tsx       # Portrait photo with emoji fallback badge
 │       ├── PersonaPicker.tsx       # Gender-matched persona grid and randomizer
-│       ├── ChatSidebar.tsx         # Thread list, mode badges, and token meter
-│       ├── ChatWindow.tsx          # Natural human chat stream and photo requests
-│       ├── ConfirmDialog.tsx       # Yes/No modal before deleting configs or prompts
+│       ├── ChatSidebar.tsx         # WhatsApp thread list, search, mode filters, hide toggle, and settings
+│       ├── ChatWindow.tsx          # WhatsApp chat bubbles, doodle wallpaper, message delete, and photos
+│       ├── ConfirmDialog.tsx       # Yes/No modal before deleting configs, messages, or prompts
 │       ├── ImageLightbox.tsx       # Click-to-open photo zoom and pan modal
 │       ├── ImageLoadingCard.tsx    # Simple GIF or live blurred preview loader with bar
+│       ├── PersonaProfileDrawer.tsx# WhatsApp Contact Info drawer opened from AI DP
 │       ├── ContextBinderDrawer.tsx # Scenario, pinned facts, and notes panel
-│       └── AdminPanel.tsx          # AI API settings, token, and user admin UI
+│       ├── UserSettingsModal.tsx   # User account, locked gender notice, and token/image quotas
+│       └── AdminPanel.tsx          # WhatsApp-themed AI API settings, token, and user admin UI
 └── tests/                  # Vitest unit and integration tests
 ```
 
@@ -94,15 +96,15 @@ chitchat/
 4. If the message violates hard safety rules, the server blocks it and returns a refusal.
 5. If the chat is `censored` and the message asks for uncensored content, the server returns a playful reply tailored to user gender.
 6. If the message passes, the memory service extracts user facts and the prompt builder prepares context and older-turn recap.
-7. The LM Studio service streams completions to the browser over SSE.
+7. The active Chat AI service (`lmstudio` or `generic_chat`) streams or sends replies to the browser.
 8. When the stream stops, the token service records prompt and completion tokens in PostgreSQL.
 
 ## 4. Image Request Lifecycle
 
-1. The user enters an image prompt or uses `/imagine <prompt>`.
+1. The user enters an image prompt, taps the camera icon, or sends `/imagine <prompt>`.
 2. The browser shows `ImageLoadingCard` (`public/loading-image.gif` or blurred live preview) with a progress bar.
 3. The backend checks hard safety guardrails and mode rules on the image prompt.
-4. The backend calls `POST /sdapi/v1/txt2img` on the configured Draw Things URL.
-5. Draw Things returns a Base64 PNG string.
+4. The backend calls the active Image AI endpoint (`drawthings` or `generic_image`).
+5. The image service returns a Base64 PNG string or converts a remote image response.
 6. The backend stores the message and image metadata, deducts image token credits, and returns the image.
-7. The browser reveals the final image when the API finishes.
+7. The browser shows the final photo in the chat bubble and caches a user's first generated photo per persona in `dpCache.ts`.

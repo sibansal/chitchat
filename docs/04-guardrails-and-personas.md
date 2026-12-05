@@ -27,10 +27,10 @@ If Tier 1 triggers, the server stops the request and returns a firm neutral refu
 If a user is in `censored` mode and asks for uncensored, NSFW, spicy, or explicit content:
 
 1. The guardrail detector identifies the uncensored request via keyword and pattern rules.
-2. The system checks the user's saved `gender` (`woman`, `man`, `non_binary`, or `prefer_not_to_say`).
+2. The system checks the user's saved `gender` (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`).
 3. The persona returns an in-character, playful deflection matched to that gender.
 4. The reply keeps a natural human tone and hints that **Private Chat** exists for off-the-record talk.
-5. In addition, the system prompt for `censored` mode instructs LM Studio to apply the same playful gender-aware deflection for subtle borderline prompts.
+5. In addition, the system prompt for `censored` mode instructs the active Chat API to apply the same playful gender-aware deflection for subtle borderline prompts.
 
 ### Example Gender Deflection Styles
 - **For `man`**: Warm, teasing banter (example: *"Whoa there, handsome — we are still in the public cafe! Keep that thought for a Private Chat if you want me off the record."*).
@@ -39,7 +39,7 @@ If a user is in `censored` mode and asks for uncensored, NSFW, spicy, or explici
 
 ## 3. Gender-Based Persona Matching and Custom Personas
 
-During sign-up (and in profile settings), the app asks the user for their gender (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`).
+During sign-up, the app asks the user for their gender (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`) and locks that gender after signup.
 The persona picker applies these default rules:
 1. `man` matches `woman` personas by default.
 2. `woman` matches `man` personas by default.

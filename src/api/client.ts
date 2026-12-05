@@ -134,7 +134,7 @@ export const chatsApi = {
     title?: string;
     scenario?: string;
   }) {
-    return apiFetch<{ chat: ChatSummary }>('/api/chats', {
+    return apiFetch<{ chat: ChatSummary; existing?: boolean }>('/api/chats', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -155,6 +155,11 @@ export const chatsApi = {
   },
   remove(chatId: string) {
     return apiFetch<{ ok: boolean }>(`/api/chats/${chatId}`, { method: 'DELETE' });
+  },
+  deleteMessage(chatId: string, messageId: string) {
+    return apiFetch<{ ok: boolean }>(`/api/chats/${chatId}/messages/${messageId}`, {
+      method: 'DELETE',
+    });
   },
   saveContext(
     chatId: string,

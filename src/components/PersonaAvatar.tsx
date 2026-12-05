@@ -27,7 +27,7 @@ export const PersonaAvatar: React.FC<PersonaAvatarProps> = ({
         src={avatarUrl}
         alt={name}
         onError={() => setImgFailed(true)}
-        className={`${sizeClass} ${roundedClass} object-cover shrink-0 border border-slate-700/80 shadow-sm`}
+        className={`${sizeClass} ${roundedClass} object-cover shrink-0 border border-[#2a3942] shadow-sm`}
       />
     );
   }

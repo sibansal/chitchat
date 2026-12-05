@@ -5,6 +5,7 @@ import {
   Cpu,
   KeyRound,
   Menu,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   Save,
@@ -30,6 +31,8 @@ import { ConfirmDialog } from './ConfirmDialog';
 interface AdminPanelProps {
   onBackToChat: () => void;
   onOpenMobileMenu: () => void;
+  desktopSidebarHidden?: boolean;
+  onShowSidebarDesktop?: () => void;
 }
 
 const IMAGE_SIZE_PRESETS = [
@@ -127,7 +130,15 @@ function configToForm(c: AiApiConfig): SaveApiConfigPayload {
   };
 }
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobileMenu }) => {
+const inputCls =
+  'w-full px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]';
+
+export const AdminPanel: React.FC<AdminPanelProps> = ({
+  onBackToChat,
+  onOpenMobileMenu,
+  desktopSidebarHidden,
+  onShowSidebarDesktop,
+}) => {
   const [tab, setTab] = useState<'apis' | 'tokens' | 'users'>('apis');
   const [configs, setConfigs] = useState<AiApiConfig[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -371,6 +382,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
           >
             <Menu className="w-4 h-4" />
           </button>
+          {desktopSidebarHidden && onShowSidebarDesktop && (
+            <button
+              type="button"
+              onClick={onShowSidebarDesktop}
+              className="hidden md:inline-flex p-2 rounded-full bg-[#2a3942] text-[#e9edef] hover:bg-[#3b4a54] shrink-0"
+              title="Show sidebar"
+              aria-label="Show sidebar"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          )}
           <div className="min-w-0">
             <h1 className="text-base sm:text-lg font-bold text-[#e9edef] truncate">Admin Panel</h1>
             <p className="text-[11px] sm:text-xs text-[#8696a0] truncate">
@@ -401,8 +423,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
               onClick={() => setTab(item.id as 'apis' | 'tokens' | 'users')}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition ${
                 tab === item.id
-                  ? 'border-indigo-500 text-white'
-                  : 'border-transparent text-slate-400 hover:text-white'
+                  ? 'border-[#00a884] text-[#00a884]'
+                  : 'border-transparent text-[#8696a0] hover:text-[#e9edef]'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -417,12 +439,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
           <div className="max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-white">Stored API Configurations</h2>
+                <h2 className="text-sm font-bold text-[#e9edef]">Stored API Configurations</h2>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => startNewConfig('chat')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#00a884] hover:bg-[#029070] text-[11px] font-semibold text-[#111b21]"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Chat API
@@ -430,7 +452,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                   <button
                     type="button"
                     onClick={() => startNewConfig('image')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-[11px] font-semibold text-white"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#005c4b] hover:bg-[#00745f] text-[11px] font-semibold text-[#e9edef]"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Image API
@@ -447,35 +469,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                       onClick={() => selectConfigForEdit(c)}
                       className={`p-3.5 rounded-2xl border cursor-pointer transition ${
                         isEditing
-                          ? 'bg-indigo-600/15 border-indigo-500/60'
-                          : 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                          ? 'bg-[#202c33] border-[#00a884]'
+                          : 'bg-[#111b21] border-[#2a3942] hover:bg-[#202c33]/70'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-bold text-white">{c.name}</span>
+                            <span className="text-xs font-bold text-[#e9edef]">{c.name}</span>
                             <span
                               className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
                                 c.kind === 'chat'
-                                  ? 'bg-indigo-500/20 text-indigo-300'
-                                  : 'bg-fuchsia-500/20 text-fuchsia-300'
+                                  ? 'bg-[#005c4b] text-[#e9edef]'
+                                  : 'bg-[#2a3942] text-[#aebac1]'
                               }`}
                             >
                               {c.provider_type}
                             </span>
                             {c.is_active === 1 && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#00a884]/20 text-[#00a884]">
                                 Active
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-400 truncate mt-1">
+                          <div className="text-[11px] text-[#8696a0] truncate mt-1">
                             {c.base_url}
                             {c.endpoint_path}
                           </div>
                           {c.kind === 'image' && (
-                            <div className="text-[10px] text-slate-500 mt-0.5">
+                            <div className="text-[10px] text-[#8696a0] mt-0.5">
                               {c.width}x{c.height} • Steps {c.steps} • Persona:{' '}
                               {c.include_persona === 1 ? 'On' : 'Off'} • Face:{' '}
                               {c.keep_face_same === 1 ? 'On' : 'Off'} • Phi:{' '}
@@ -490,7 +512,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                           <button
                             type="button"
                             onClick={() => handleActivate(c.id)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-[11px] font-medium text-emerald-300 hover:bg-emerald-600/30"
+                            className="px-2.5 py-1 rounded-full bg-[#00a884]/20 border border-[#00a884]/40 text-[11px] font-medium text-[#00a884] hover:bg-[#00a884]/30"
                           >
                             Set Active
                           </button>
@@ -498,7 +520,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         <button
                           type="button"
                           onClick={() => handleTestConfig(c.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-[11px] text-[#e9edef]"
                         >
                           <Activity className="w-3 h-3" />
                           Test
@@ -506,7 +528,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         <button
                           type="button"
                           onClick={() => requestDeleteConfig(c)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-[11px] text-rose-300"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2a3942] hover:bg-rose-950 text-[11px] text-rose-300"
                         >
                           <Trash2 className="w-3 h-3" />
                           Delete
@@ -520,18 +542,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
 
             <form
               onSubmit={handleSaveConfig}
-              className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 h-fit"
+              className="lg:col-span-7 bg-[#111b21] border border-[#2a3942] rounded-2xl p-5 space-y-4 h-fit"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-white">
+                <h2 className="text-sm font-bold text-[#e9edef]">
                   {editingId ? `Edit "${form.name}"` : `Create ${form.kind.toUpperCase()} API Config`}
                 </h2>
-                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[#aebac1] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.is_active}
                     onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                    className="rounded border-slate-700 bg-slate-950"
+                    className="accent-[#00a884]"
                   />
                   Active default for {form.kind}
                 </label>
@@ -539,21 +561,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Config Name</label>
+                  <label className="block text-xs text-[#8696a0] mb-1">Config Name</label>
                   <input
                     type="text"
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Provider Type</label>
+                  <label className="block text-xs text-[#8696a0] mb-1">Provider Type</label>
                   <select
                     value={form.provider_type}
                     onChange={(e) => handleProviderChange(e.target.value as ApiProviderType)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className={inputCls}
                   >
                     <option value="lmstudio">LM Studio (Chat)</option>
                     <option value="generic_chat">Generic Chat API (OpenAI / Custom)</option>
@@ -565,47 +587,47 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs text-slate-400 mb-1">Base URL</label>
+                  <label className="block text-xs text-[#8696a0] mb-1">Base URL</label>
                   <input
                     type="url"
                     required
                     value={form.base_url}
                     onChange={(e) => setForm({ ...form, base_url: e.target.value })}
                     placeholder="http://localhost:1234"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Endpoint Path</label>
+                  <label className="block text-xs text-[#8696a0] mb-1">Endpoint Path</label>
                   <input
                     type="text"
                     value={form.endpoint_path}
                     onChange={(e) => setForm({ ...form, endpoint_path: e.target.value })}
                     placeholder="/v1/chat/completions"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className={inputCls}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">API Key / Bearer Token</label>
+                  <label className="block text-xs text-[#8696a0] mb-1">API Key / Bearer Token</label>
                   <input
                     type="password"
                     value={form.api_key}
                     onChange={(e) => setForm({ ...form, api_key: e.target.value })}
                     placeholder="Optional secret token"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Model Name</label>
+                  <label className="block text-xs text-[#8696a0] mb-1">Model Name</label>
                   <input
                     type="text"
                     value={form.model}
                     onChange={(e) => setForm({ ...form, model: e.target.value })}
                     placeholder="Leave empty for server default"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className={inputCls}
                   />
                 </div>
               </div>
@@ -617,10 +639,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                       key={m.id}
                       type="button"
                       onClick={() => setForm({ ...form, model: m.id })}
-                      className={`px-2 py-0.5 rounded text-[11px] border ${
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] border ${
                         form.model === m.id
-                          ? 'bg-indigo-600 text-white border-indigo-500'
-                          : 'bg-slate-950 text-slate-300 border-slate-700'
+                          ? 'bg-[#00a884] text-[#111b21] border-[#00a884] font-semibold'
+                          : 'bg-[#202c33] text-[#e9edef] border-[#2a3942]'
                       }`}
                     >
                       {m.id} ({m.state})
@@ -632,7 +654,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
               {form.kind === 'chat' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Temperature</label>
+                    <label className="block text-xs text-[#8696a0] mb-1">Temperature</label>
                     <input
                       type="number"
                       step="0.05"
@@ -640,35 +662,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                       max="2"
                       value={form.temperature}
                       onChange={(e) => setForm({ ...form, temperature: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className={inputCls}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Max Tokens</label>
+                    <label className="block text-xs text-[#8696a0] mb-1">Max Tokens</label>
                     <input
                       type="number"
                       min="32"
                       max="16384"
                       value={form.max_tokens}
                       onChange={(e) => setForm({ ...form, max_tokens: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className={inputCls}
                     />
                   </div>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1.5">Image Size Presets</label>
+                    <label className="block text-xs text-[#8696a0] mb-1.5">Image Size Presets</label>
                     <div className="flex flex-wrap gap-1.5">
                       {IMAGE_SIZE_PRESETS.map((p) => (
                         <button
                           key={p.label}
                           type="button"
                           onClick={() => setForm({ ...form, width: p.w, height: p.h })}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] border ${
+                          className={`px-2.5 py-1 rounded-full text-[11px] border ${
                             form.width === p.w && form.height === p.h
-                              ? 'bg-fuchsia-600/25 border-fuchsia-500 text-fuchsia-200'
-                              : 'bg-slate-950 border-slate-800 text-slate-300'
+                              ? 'bg-[#00a884]/20 border-[#00a884] text-[#00a884]'
+                              : 'bg-[#202c33] border-[#2a3942] text-[#aebac1]'
                           }`}
                         >
                           {p.label}
@@ -679,7 +701,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Width (px)</label>
+                      <label className="block text-xs text-[#8696a0] mb-1">Width (px)</label>
                       <input
                         type="number"
                         step="64"
@@ -687,11 +709,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         max="4096"
                         value={form.width}
                         onChange={(e) => setForm({ ...form, width: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Height (px)</label>
+                      <label className="block text-xs text-[#8696a0] mb-1">Height (px)</label>
                       <input
                         type="number"
                         step="64"
@@ -699,22 +721,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         max="4096"
                         value={form.height}
                         onChange={(e) => setForm({ ...form, height: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Steps</label>
+                      <label className="block text-xs text-[#8696a0] mb-1">Steps</label>
                       <input
                         type="number"
                         min="1"
                         max="150"
                         value={form.steps}
                         onChange={(e) => setForm({ ...form, steps: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">CFG Scale</label>
+                      <label className="block text-xs text-[#8696a0] mb-1">CFG Scale</label>
                       <input
                         type="number"
                         step="0.5"
@@ -722,14 +744,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         max="30"
                         value={form.cfg_scale}
                         onChange={(e) => setForm({ ...form, cfg_scale: Number(e.target.value) })}
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">
+                      <label className="block text-xs text-[#8696a0] mb-1">
                         Safe Chat Prompt Append (Censored)
                       </label>
                       <textarea
@@ -739,11 +761,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                           setForm({ ...form, prompt_append_safe: e.target.value })
                         }
                         placeholder="e.g. candid natural light, modest casual outfit"
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">
+                      <label className="block text-xs text-[#8696a0] mb-1">
                         NSFW / Private Chat Prompt Append
                       </label>
                       <textarea
@@ -753,14 +775,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                           setForm({ ...form, prompt_append_private: e.target.value })
                         }
                         placeholder="e.g. moody intimate lighting, cinematic portrait"
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">
+                      <label className="block text-xs text-[#8696a0] mb-1">
                         Safe Chat Negative Prompt (Censored Mode)
                       </label>
                       <textarea
@@ -769,11 +791,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         onChange={(e) =>
                           setForm({ ...form, negative_prompt_safe: e.target.value })
                         }
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">
+                      <label className="block text-xs text-[#8696a0] mb-1">
                         Private Chat Negative Prompt (Private Mode)
                       </label>
                       <textarea
@@ -782,38 +804,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                         onChange={(e) =>
                           setForm({ ...form, negative_prompt_private: e.target.value })
                         }
-                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                        className={inputCls}
                       />
                     </div>
                   </div>
 
                   <div className="flex flex-wrap gap-4 pt-1">
-                    <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-[#e9edef] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={form.include_persona}
                         onChange={(e) => setForm({ ...form, include_persona: e.target.checked })}
-                        className="rounded border-slate-700 bg-slate-950"
+                        className="accent-[#00a884]"
                       />
                       Allow Persona in Image API
                     </label>
-                    <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-[#e9edef] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={form.keep_face_same}
                         onChange={(e) => setForm({ ...form, keep_face_same: e.target.checked })}
-                        className="rounded border-slate-700 bg-slate-950"
+                        className="accent-[#00a884]"
                       />
                       Keep Face Same (Consistent Identity)
                     </label>
-                    <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-[#e9edef] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={form.use_phi_beauty_ratio}
                         onChange={(e) =>
                           setForm({ ...form, use_phi_beauty_ratio: e.target.checked })
                         }
-                        className="rounded border-slate-700 bg-slate-950"
+                        className="accent-[#00a884]"
                       />
                       Apply Phi 1.618 Beauty Ratio to Face
                     </label>
@@ -823,7 +845,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-[#8696a0] mb-1">
                     Custom Body Params (JSON)
                   </label>
                   <textarea
@@ -831,11 +853,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                     value={form.custom_params_json}
                     onChange={(e) => setForm({ ...form, custom_params_json: e.target.value })}
                     placeholder='{"sampler_name": "UniPC", "seed": -1}'
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                    className={`${inputCls} font-mono`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
+                  <label className="block text-xs text-[#8696a0] mb-1">
                     Custom HTTP Headers (JSON)
                   </label>
                   <textarea
@@ -843,7 +865,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                     value={form.custom_headers_json}
                     onChange={(e) => setForm({ ...form, custom_headers_json: e.target.value })}
                     placeholder='{"X-Custom-Auth": "..."}'
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                    className={`${inputCls} font-mono`}
                   />
                 </div>
               </div>
@@ -852,7 +874,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                 <div
                   className={`flex items-center gap-2 text-xs px-3 py-2 rounded-xl border ${
                     testResult.ok
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                      ? 'bg-[#00a884]/15 border-[#00a884]/40 text-[#00a884]'
                       : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                   }`}
                 >
@@ -868,7 +890,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
               )}
 
               {saveMsg && (
-                <div className="text-xs px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                <div className="text-xs px-3 py-2 rounded-xl bg-[#00a884]/15 border border-[#00a884]/40 text-[#00a884]">
                   {saveMsg}
                 </div>
               )}
@@ -878,7 +900,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                   <button
                     type="button"
                     onClick={() => handleTestConfig(editingId)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-xs font-semibold text-[#e9edef]"
                   >
                     <Activity className="w-4 h-4" />
                     Test Saved
@@ -886,7 +908,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                 )}
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21]"
                 >
                   <Save className="w-4 h-4" />
                   {editingId ? 'Save Changes' : 'Create Config'}
@@ -899,31 +921,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
         {tab === 'tokens' && (
           <div className="max-w-5xl space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <div className="text-xs text-slate-400">Total Tokens Consumed</div>
-                <div className="text-2xl font-bold text-white mt-1">
+              <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-4">
+                <div className="text-xs text-[#8696a0]">Total Tokens Consumed</div>
+                <div className="text-2xl font-bold text-[#e9edef] mt-1">
                   {usageSummary.total_tokens.toLocaleString()}
                 </div>
               </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <div className="text-xs text-slate-400">Chat Tokens</div>
-                <div className="text-2xl font-bold text-indigo-300 mt-1">
+              <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-4">
+                <div className="text-xs text-[#8696a0]">Chat Tokens</div>
+                <div className="text-2xl font-bold text-[#00a884] mt-1">
                   {usageSummary.chat_tokens.toLocaleString()}
                 </div>
               </div>
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <div className="text-xs text-slate-400">Images Created</div>
-                <div className="text-2xl font-bold text-fuchsia-300 mt-1">
+              <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-4">
+                <div className="text-xs text-[#8696a0]">Images Created</div>
+                <div className="text-2xl font-bold text-[#e9edef] mt-1">
                   {usageSummary.image_count}
                 </div>
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-              <h2 className="text-sm font-bold text-white mb-4">User Token & Image Quotas</h2>
+            <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-5">
+              <h2 className="text-sm font-bold text-[#e9edef] mb-4">User Token & Image Quotas</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="text-slate-400 border-b border-slate-800">
+                  <thead className="text-[#8696a0] border-b border-[#2a3942]">
                     <tr>
                       <th className="py-2 pr-4">User</th>
                       <th className="py-2 pr-4">Tokens Used</th>
@@ -933,13 +955,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                       <th className="py-2">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-[#202c33]">
                     {users.map((u) => (
                       <tr key={u.id}>
-                        <td className="py-3 pr-4 font-medium text-white">
-                          {u.display_name} <span className="text-slate-500">(@{u.username})</span>
+                        <td className="py-3 pr-4 font-medium text-[#e9edef]">
+                          {u.display_name} <span className="text-[#8696a0]">(@{u.username})</span>
                         </td>
-                        <td className="py-3 pr-4 font-mono text-slate-300">
+                        <td className="py-3 pr-4 font-mono text-[#aebac1]">
                           {u.tokens_used.toLocaleString()}
                         </td>
                         <td className="py-3 pr-4">
@@ -949,10 +971,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                             onBlur={(e) =>
                               handleUpdateQuota(u, Number(e.target.value), u.image_credits_quota)
                             }
-                            className="w-28 px-2 py-1 rounded bg-slate-950 border border-slate-800 text-white font-mono"
+                            className="w-28 px-2 py-1 rounded bg-[#202c33] border border-[#2a3942] text-[#e9edef] font-mono focus:outline-none focus:border-[#00a884]"
                           />
                         </td>
-                        <td className="py-3 pr-4 font-mono text-slate-300">{u.image_credits_used}</td>
+                        <td className="py-3 pr-4 font-mono text-[#aebac1]">{u.image_credits_used}</td>
                         <td className="py-3 pr-4">
                           <input
                             type="number"
@@ -960,14 +982,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                             onBlur={(e) =>
                               handleUpdateQuota(u, u.token_quota, Number(e.target.value))
                             }
-                            className="w-20 px-2 py-1 rounded bg-slate-950 border border-slate-800 text-white font-mono"
+                            className="w-20 px-2 py-1 rounded bg-[#202c33] border border-[#2a3942] text-[#e9edef] font-mono focus:outline-none focus:border-[#00a884]"
                           />
                         </td>
                         <td className="py-3">
                           <button
                             type="button"
                             onClick={() => handleResetUsage(u.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-[#e9edef]"
                           >
                             <RefreshCw className="w-3 h-3" />
                             Reset
@@ -980,13 +1002,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-              <h2 className="text-sm font-bold text-white">API Access Tokens (cc_...)</h2>
+            <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-5 space-y-4">
+              <h2 className="text-sm font-bold text-[#e9edef]">API Access Tokens (cc_...)</h2>
               <form onSubmit={handleIssueToken} className="flex flex-wrap gap-2">
                 <select
                   value={newTokenUserId}
                   onChange={(e) => setNewTokenUserId(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] focus:outline-none focus:border-[#00a884]"
                 >
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -1000,11 +1022,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                   value={newTokenName}
                   onChange={(e) => setNewTokenName(e.target.value)}
                   placeholder="Token label (e.g. CLI integration)"
-                  className="flex-1 min-w-48 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="flex-1 min-w-48 px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Issue Token
@@ -1012,7 +1034,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
               </form>
 
               {createdSecret && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200">
+                <div className="p-3 rounded-xl bg-[#005c4b] border border-[#00a884]/50 text-xs text-[#e9edef]">
                   Copy this API token now (shown once):{' '}
                   <code className="font-mono font-bold text-white select-all">{createdSecret}</code>
                 </div>
@@ -1022,12 +1044,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                 {tokens.map((t) => (
                   <div
                     key={t.id}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs"
+                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs"
                   >
                     <div>
-                      <span className="font-semibold text-white">{t.name}</span>{' '}
-                      <span className="text-slate-500">(@{t.username})</span> •{' '}
-                      <code className="text-indigo-300">{t.token_prefix}...</code>
+                      <span className="font-semibold text-[#e9edef]">{t.name}</span>{' '}
+                      <span className="text-[#8696a0]">(@{t.username})</span> •{' '}
+                      <code className="text-[#00a884]">{t.token_prefix}...</code>
                     </div>
                     {t.is_revoked ? (
                       <span className="text-rose-400">Revoked</span>
@@ -1047,19 +1069,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
             </div>
 
             {recentLogs.length > 0 && (
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-                <h2 className="text-sm font-bold text-white mb-3">Recent Token Usage Logs</h2>
+              <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-5">
+                <h2 className="text-sm font-bold text-[#e9edef] mb-3">Recent Token Usage Logs</h2>
                 <div className="space-y-1.5 text-xs">
                   {recentLogs.slice(0, 10).map((log) => (
                     <div
                       key={log.id}
-                      className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-950 border border-slate-800/80"
+                      className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#202c33] border border-[#2a3942]"
                     >
                       <span>
-                        <strong className="text-white">@{log.username}</strong> • {log.kind} •{' '}
-                        <span className="text-slate-400">{log.model}</span>
+                        <strong className="text-[#e9edef]">@{log.username}</strong> • {log.kind} •{' '}
+                        <span className="text-[#8696a0]">{log.model}</span>
                       </span>
-                      <span className="font-mono text-indigo-300">+{log.total_tokens} tokens</span>
+                      <span className="font-mono text-[#00a884]">+{log.total_tokens} tokens</span>
                     </div>
                   ))}
                 </div>
@@ -1070,36 +1092,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
 
         {tab === 'users' && (
           <div className="max-w-5xl space-y-6">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-              <h2 className="text-sm font-bold text-white mb-4">Registered Users</h2>
+            <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-5">
+              <h2 className="text-sm font-bold text-[#e9edef] mb-4">Registered Users</h2>
               <div className="space-y-2">
                 {users.map((u) => (
                   <div
                     key={u.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs"
                   >
                     <div>
-                      <div className="font-semibold text-white">
+                      <div className="font-semibold text-[#e9edef]">
                         {u.display_name} (@{u.username})
                       </div>
-                      <div className="text-slate-400">
-                        {u.email} • Gender: <span className="text-indigo-300">{u.gender}</span>
+                      <div className="text-[#8696a0]">
+                        {u.email} • Gender: <span className="text-[#00a884]">{u.gender}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleToggleRole(u)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium"
+                        className="px-3 py-1.5 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-[#e9edef] font-medium"
                       >
                         Role: {u.role}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleToggleActive(u)}
-                        className={`px-3 py-1.5 rounded-lg font-medium ${
+                        className={`px-3 py-1.5 rounded-full font-medium ${
                           u.is_active
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            ? 'bg-[#00a884]/20 text-[#00a884] border border-[#00a884]/40'
                             : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
                         }`}
                       >
@@ -1111,24 +1133,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="bg-[#111b21] border border-[#2a3942] rounded-2xl p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-amber-400" />
-                <h2 className="text-sm font-bold text-white">Guardrail & Playful Deflection Tester</h2>
+                <Shield className="w-4 h-4 text-[#00a884]" />
+                <h2 className="text-sm font-bold text-[#e9edef]">
+                  Guardrail & Playful Deflection Tester
+                </h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <select
                   value={guardMode}
                   onChange={(e) => setGuardMode(e.target.value as ChatMode)}
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className={inputCls}
                 >
-                  <option value="censored">Censored Mode</option>
-                  <option value="private">Private Uncensored Mode</option>
+                  <option value="censored">Safe Mode</option>
+                  <option value="private">Private Mode</option>
                 </select>
                 <select
                   value={guardGender}
                   onChange={(e) => setGuardGender(e.target.value as Gender)}
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className={inputCls}
                 >
                   <option value="man">User Gender: Man</option>
                   <option value="woman">User Gender: Woman</option>
@@ -1139,7 +1163,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                 <select
                   value={guardPersonaId}
                   onChange={(e) => setGuardPersonaId(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className={inputCls}
                 >
                   {personas.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -1153,18 +1177,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
                   type="text"
                   value={guardPrompt}
                   onChange={(e) => setGuardPrompt(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className={inputCls}
                 />
                 <button
                   type="button"
                   onClick={handleGuardrailTest}
-                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white"
+                  className="px-4 py-2 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21] shrink-0"
                 >
                   Test Rule
                 </button>
               </div>
               {guardResult && (
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200">
+                <div className="p-3 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef]">
                   {guardResult}
                 </div>
               )}
