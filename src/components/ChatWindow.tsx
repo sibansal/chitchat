@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BookOpen,
-  Image as ImageIcon,
+  Camera,
+  CheckCheck,
   Lock,
-  Menu,
-  MessageCircle,
   Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  ZoomIn,
 } from 'lucide-react';
 import { chatsApi } from '../api/client';
 import type { ChatContext, ChatMessage, ChatMode, ChatSummary, Persona } from '../types';
@@ -27,15 +26,21 @@ import { PersonaAvatar } from './PersonaAvatar';
 interface ChatWindowProps {
   chatId: string;
   userId: string;
-  onOpenMobileMenu: () => void;
+  onBackMobile: () => void;
   onChatUpdated: (updated: Partial<ChatSummary>) => void;
   onQuotaUpdated: (tokensUsed: number, imageCreditsUsed?: number) => void;
+}
+
+function formatMessageTime(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
   userId,
-  onOpenMobileMenu,
+  onBackMobile,
   onChatUpdated,
   onQuotaUpdated,
 }) => {
@@ -180,7 +185,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
+      <div className="flex-1 flex items-center justify-center text-sm text-[#8696a0] wa-wallpaper">
         Loading conversation...
       </div>
     );
@@ -188,7 +193,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   if (!chat || !persona) {
     return (
-      <div className="flex-1 flex items-center justify-center text-sm text-rose-400 p-4">
+      <div className="flex-1 flex items-center justify-center text-sm text-rose-400 p-4 wa-wallpaper">
         {error || 'Chat thread not found.'}
       </div>
     );
@@ -202,16 +207,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const effectiveAvatarUrl = getUserPersonaDp(userId, persona.id) ?? persona.avatar_url;
 
   return (
-    <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950 relative">
-      <header className="px-3 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-800 bg-slate-900/80 backdrop-blur flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex-1 flex flex-col h-full min-w-0 bg-[#0b141a] relative">
+      {/* WhatsApp Chat Header */}
+      <header className="px-2.5 sm:px-4 py-2.5 bg-[#202c33] border-b border-[#2a3942] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
-            onClick={onOpenMobileMenu}
-            className="p-2 rounded-xl bg-slate-800/80 text-slate-200 md:hidden shrink-0"
-            aria-label="Open menu"
+            onClick={onBackMobile}
+            className="p-2 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white md:hidden shrink-0"
+            aria-label="Back to chats"
           >
-            <Menu className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5" />
           </button>
 
           <PersonaAvatar
@@ -219,51 +225,48 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             avatarUrl={effectiveAvatarUrl}
             avatarEmoji={persona.avatar_emoji}
             accentColor={persona.accent_color}
-            sizeClass="w-9 h-9 sm:w-10 sm:h-10"
-            textClass="text-lg sm:text-xl"
-            roundedClass="rounded-xl"
+            sizeClass="w-10 h-10"
+            textClass="text-lg"
+            roundedClass="rounded-full"
           />
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-bold text-white truncate">{persona.name}</h2>
-              <span className="text-[11px] text-slate-400 truncate hidden lg:inline">
-                • {persona.tagline}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-400 truncate">
+            <h2 className="text-[15px] font-medium text-[#e9edef] truncate leading-tight">
+              {persona.name}
+            </h2>
+            <div className="text-xs truncate leading-tight mt-0.5">
               {streamingText !== null ? (
-                <span className="text-indigo-400 animate-pulse">typing...</span>
+                <span className="text-[#00a884] font-medium">typing...</span>
               ) : isSendingPhoto ? (
-                <span className="text-fuchsia-400 animate-pulse">taking a photo...</span>
+                <span className="text-[#00a884] font-medium">taking a photo...</span>
               ) : (
-                <span>Online</span>
+                <span className="text-[#8696a0]">online</span>
               )}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <div className="flex p-0.5 rounded-xl bg-slate-950 border border-slate-800">
+        <div className="flex items-center gap-1.5">
+          <div className="flex p-0.5 rounded-full bg-[#111b21] border border-[#2a3942]">
             <button
               type="button"
               onClick={() => toggleChatMode('censored')}
-              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                 chat.mode === 'censored'
-                  ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#00a884]/20 text-[#00a884]'
+                  : 'text-[#8696a0] hover:text-[#e9edef]'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline sm:inline">Safe</span>
+              <span className="hidden sm:inline">Safe</span>
             </button>
             <button
               type="button"
               onClick={() => toggleChatMode('private')}
-              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                 chat.mode === 'private'
-                  ? 'bg-fuchsia-600/20 text-fuchsia-300 border border-fuchsia-500/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#00a884]/20 text-[#00a884]'
+                  : 'text-[#8696a0] hover:text-[#e9edef]'
               }`}
             >
               <Lock className="w-3.5 h-3.5" />
@@ -274,95 +277,105 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           <button
             type="button"
             onClick={() => setContextOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition"
+            className="relative p-2 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white transition"
+            title="Context & Memory"
+            aria-label="Context & Memory"
           >
-            <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-            <span className="hidden sm:inline">Context</span>
+            <BookOpen className="w-5 h-5" />
             {contextCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
-                {contextCount}
-              </span>
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#00a884]" />
             )}
           </button>
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-3.5">
+      {/* WhatsApp Wallpaper Message Canvas */}
+      <div className="flex-1 overflow-y-auto px-3 sm:px-8 lg:px-14 py-4 space-y-2 wa-wallpaper">
+        <div className="flex justify-center pb-1">
+          <span className="px-3 py-1 rounded-lg bg-[#182229] text-[11px] font-medium text-[#8696a0] shadow-xs">
+            TODAY
+          </span>
+        </div>
+
         {contextCount > 0 && (
-          <div className="max-w-3xl mx-auto px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200 flex items-center justify-between gap-2">
-            <span className="truncate">
-              <strong className="font-semibold">Memory & Context:</strong>{' '}
-              {context.scenario || `${context.pinned_facts.length} remembered facts`}
-            </span>
+          <div className="flex justify-center pb-1">
             <button
               type="button"
               onClick={() => setContextOpen(true)}
-              className="text-[11px] text-indigo-300 hover:underline shrink-0"
+              className="max-w-md px-3.5 py-1.5 rounded-lg bg-[#182229]/95 border border-[#2a3942] text-[11px] text-[#ffd279] flex items-center gap-1.5 shadow-xs hover:bg-[#202c33]"
             >
-              View
+              <Lock className="w-3 h-3 shrink-0" />
+              <span className="truncate">
+                {context.scenario || `${context.pinned_facts.length} remembered context notes`}
+              </span>
             </button>
           </div>
         )}
 
-        {messages.map((msg) => {
+        {messages.map((msg, idx) => {
           const isUser = msg.role === 'user';
+          const prevRole = idx > 0 ? messages[idx - 1].role : null;
+          const showTail = prevRole !== msg.role;
+          const timeLabel = formatMessageTime(msg.created_at);
+
           return (
             <div
               key={msg.id}
-              className={`max-w-3xl mx-auto flex gap-2 sm:gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
+              className={`flex ${isUser ? 'justify-end' : 'justify-start'} ${
+                showTail ? 'pt-1.5' : ''
+              }`}
             >
-              {!isUser && (
-                <div className="mt-1 hidden sm:block">
-                  <PersonaAvatar
-                    name={persona.name}
-                    avatarUrl={effectiveAvatarUrl}
-                    avatarEmoji={persona.avatar_emoji}
-                    accentColor={persona.accent_color}
-                    sizeClass="w-8 h-8"
-                    textClass="text-sm"
-                    roundedClass="rounded-lg"
-                  />
-                </div>
-              )}
-
               <div
-                className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm leading-relaxed shadow ${
+                className={`relative max-w-[85%] sm:max-w-[70%] rounded-lg px-2.5 py-1.5 text-[14.2px] leading-[1.38] shadow-sm text-[#e9edef] ${
                   isUser
-                    ? 'bg-indigo-600 text-white rounded-br-sm'
-                    : 'bg-slate-900 border border-slate-800 text-slate-100 rounded-bl-sm'
+                    ? `bg-[#005c4b] ${showTail ? 'rounded-tr-none wa-tail-out' : ''}`
+                    : `bg-[#202c33] ${showTail ? 'rounded-tl-none wa-tail-in' : ''}`
                 }`}
               >
                 {msg.guardrail_triggered === 'playful_deflect' && (
-                  <div className="mb-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-semibold text-amber-300">
+                  <div className="mb-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#111b21]/60 text-[10px] font-medium text-[#ffd279]">
                     <Sparkles className="w-3 h-3" />
-                    Playful Guardrail (Safe Mode)
+                    Safe Mode
                   </div>
                 )}
                 {msg.guardrail_triggered === 'hard_block' && (
-                  <div className="mb-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[10px] font-semibold text-rose-300">
+                  <div className="mb-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 text-[10px] font-medium text-rose-300">
                     <ShieldAlert className="w-3 h-3" />
-                    Safety Floor Guardrail
+                    Safety Notice
                   </div>
                 )}
 
-                <div className="whitespace-pre-wrap break-words">{msg.content}</div>
-
-                {msg.image_data_url && (
-                  <button
-                    type="button"
-                    onClick={() => setZoomPhotoUrl(msg.image_data_url)}
-                    className="group relative mt-2.5 block rounded-xl overflow-hidden border border-slate-700 bg-slate-950 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    aria-label="Open and zoom photo"
-                  >
-                    <img
-                      src={msg.image_data_url}
-                      alt={`Photo from ${persona.name}`}
-                      className="w-full max-w-sm object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                    />
-                    <span className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-slate-950/75 text-slate-200 opacity-80 group-hover:opacity-100 transition">
-                      <ZoomIn className="w-3.5 h-3.5" />
+                {msg.image_data_url ? (
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => setZoomPhotoUrl(msg.image_data_url)}
+                      className="relative block rounded-md overflow-hidden cursor-zoom-in focus:outline-none"
+                      aria-label="Open and zoom photo"
+                    >
+                      <img
+                        src={msg.image_data_url}
+                        alt={`Photo from ${persona.name}`}
+                        className="w-full max-w-xs sm:max-w-sm rounded-md object-cover"
+                      />
+                      <span className="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-[#0b141a]/70 text-[10px] text-[#e9edef]">
+                        {timeLabel}
+                      </span>
+                    </button>
+                    {msg.content && (
+                      <div className="px-0.5 pt-0.5 whitespace-pre-wrap break-words">
+                        {msg.content}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="whitespace-pre-wrap break-words">
+                    <span>{msg.content}</span>
+                    <span className="inline-flex items-center gap-1 float-right ml-3 mt-1.5 text-[11px] text-[#ffffff99] select-none">
+                      <span>{timeLabel}</span>
+                      {isUser && <CheckCheck className="w-3.5 h-3.5 text-[#53bdeb]" />}
                     </span>
-                  </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -370,26 +383,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         })}
 
         {streamingText !== null && (
-          <div className="max-w-3xl mx-auto flex gap-2 sm:gap-3 justify-start">
-            <div className="mt-1 hidden sm:block">
-              <PersonaAvatar
-                name={persona.name}
-                avatarUrl={effectiveAvatarUrl}
-                avatarEmoji={persona.avatar_emoji}
-                accentColor={persona.accent_color}
-                sizeClass="w-8 h-8"
-                textClass="text-sm"
-                roundedClass="rounded-lg"
-              />
-            </div>
-            <div className="max-w-[88%] sm:max-w-[78%] rounded-2xl rounded-bl-sm px-4 py-3 text-sm leading-relaxed bg-slate-900 border border-slate-800 text-slate-100">
+          <div className="flex justify-start pt-1.5">
+            <div className="relative max-w-[85%] sm:max-w-[70%] rounded-lg rounded-tl-none px-3 py-2 text-[14.2px] leading-[1.38] bg-[#202c33] text-[#e9edef] shadow-sm wa-tail-in">
               {streamingText ? (
                 <div className="whitespace-pre-wrap break-words">{streamingText}</div>
               ) : (
                 <div className="flex items-center gap-1.5 py-1">
-                  <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
-                  <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
-                  <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
+                  <span className="w-2 h-2 rounded-full bg-[#8696a0] animate-bounce" />
+                  <span className="w-2 h-2 rounded-full bg-[#8696a0] animate-bounce [animation-delay:150ms]" />
+                  <span className="w-2 h-2 rounded-full bg-[#8696a0] animate-bounce [animation-delay:300ms]" />
                 </div>
               )}
             </div>
@@ -397,89 +399,59 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         )}
 
         {isSendingPhoto && (
-          <div className="max-w-3xl mx-auto flex gap-2 sm:gap-3 justify-start">
-            <div className="mt-1 hidden sm:block">
-              <PersonaAvatar
-                name={persona.name}
-                avatarUrl={effectiveAvatarUrl}
-                avatarEmoji={persona.avatar_emoji}
-                accentColor={persona.accent_color}
-                sizeClass="w-8 h-8"
-                textClass="text-sm"
-                roundedClass="rounded-lg"
-              />
-            </div>
+          <div className="flex justify-start pt-1.5">
             <ImageLoadingCard />
           </div>
         )}
 
         {error && (
-          <div className="max-w-3xl mx-auto px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
-            {error}
+          <div className="flex justify-center">
+            <div className="px-3.5 py-2 rounded-lg bg-rose-950/80 border border-rose-500/40 text-rose-200 text-xs">
+              {error}
+            </div>
           </div>
         )}
 
         <div ref={bottomRef} />
       </div>
 
+      {/* WhatsApp Bottom Input Bar */}
       <form
         onSubmit={handleSend}
-        className="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-slate-800 bg-slate-900/80 backdrop-blur"
+        className="px-2.5 sm:px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-[#202c33] border-t border-[#2a3942] flex items-center gap-2 shrink-0"
       >
-        <div className="max-w-3xl mx-auto flex flex-col gap-2">
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => setComposerMode('chat')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition ${
-                composerMode === 'chat'
-                  ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/40'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              Message
-            </button>
-            <button
-              type="button"
-              onClick={() => setComposerMode('image')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition ${
-                composerMode === 'image'
-                  ? 'bg-fuchsia-600/20 text-fuchsia-300 border border-fuchsia-500/40'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-              Ask for Photo
-            </button>
-          </div>
+        <button
+          type="button"
+          onClick={() => setComposerMode((m) => (m === 'chat' ? 'image' : 'chat'))}
+          className={`p-2.5 rounded-full transition shrink-0 ${
+            composerMode === 'image'
+              ? 'bg-[#00a884] text-[#111b21]'
+              : 'text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef]'
+          }`}
+          title={composerMode === 'image' ? 'Switch to text message' : 'Ask for a photo'}
+          aria-label={composerMode === 'image' ? 'Switch to text message' : 'Ask for a photo'}
+        >
+          <Camera className="w-5 h-5" />
+        </button>
 
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                composerMode === 'image'
-                  ? `Ask ${persona.name} for a photo...`
-                  : `Message ${persona.name}...`
-              }
-              className="flex-1 min-w-0 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-slate-950 border border-slate-800 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <button
-              type="submit"
-              disabled={!input.trim() || streamingText !== null || isSendingPhoto}
-              className={`px-4 py-2.5 sm:py-3 rounded-xl font-semibold text-sm text-white inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50 shrink-0 ${
-                composerMode === 'image'
-                  ? 'bg-gradient-to-r from-fuchsia-600 to-amber-600 hover:opacity-90'
-                  : 'bg-indigo-600 hover:bg-indigo-500'
-              }`}
-            >
-              <Send className="w-4 h-4" />
-              <span className="hidden sm:inline">{composerMode === 'image' ? 'Send' : 'Send'}</span>
-            </button>
-          </div>
-        </div>
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={
+            composerMode === 'image' ? `Ask ${persona.name} for a photo...` : 'Type a message'
+          }
+          className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-[#2a3942] text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
+        />
+
+        <button
+          type="submit"
+          disabled={!input.trim() || streamingText !== null || isSendingPhoto}
+          className="w-11 h-11 rounded-full bg-[#00a884] hover:bg-[#029070] text-[#111b21] flex items-center justify-center transition disabled:opacity-45 shrink-0 shadow"
+          aria-label="Send"
+        >
+          <Send className="w-5 h-5 translate-x-0.5" />
+        </button>
       </form>
 
       {contextOpen && (

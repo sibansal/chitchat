@@ -20,11 +20,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-[#0b141a]/80 backdrop-blur-xs flex items-center justify-center p-4"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-5 space-y-4"
+        className="w-full max-w-sm bg-[#202c33] border border-[#2a3942] rounded-2xl shadow-2xl p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
         role="alertdialog"
         aria-modal="true"

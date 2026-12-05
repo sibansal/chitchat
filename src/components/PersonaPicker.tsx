@@ -156,17 +156,17 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-0 sm:p-4">
-      <div className="w-full h-[100dvh] sm:h-auto sm:max-h-[90vh] sm:max-w-4xl bg-slate-900 border-0 sm:border sm:border-slate-800 rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+    <div className="fixed inset-0 z-50 bg-[#0b141a]/90 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4">
+      <div className="w-full h-[100dvh] sm:h-auto sm:max-h-[90vh] sm:max-w-4xl bg-[#111b21] border-0 sm:border sm:border-[#2a3942] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#202c33] border-b border-[#2a3942] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-fuchsia-400 shrink-0" />
+            <h2 className="text-base sm:text-lg font-bold text-[#e9edef] flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[#00a884] shrink-0" />
               <span className="truncate">
-                {createMode ? 'Create Custom Personality' : 'Choose Who to Chat With'}
+                {createMode ? 'New Custom Contact' : 'New Chat'}
               </span>
             </h2>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate">
+            <p className="text-[11px] sm:text-xs text-[#8696a0] mt-0.5 truncate">
               {createMode
                 ? 'Design your own AI friend with custom voice and look'
                 : `${GENDER_LABEL[userGender]} • Choose matched or anyone`}
@@ -179,7 +179,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                 setCreateMode((prev) => !prev);
                 setError(null);
               }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#00a884]/20 border border-[#00a884]/40 text-xs font-semibold text-[#00a884] hover:bg-[#00a884]/30"
             >
               {createMode ? (
                 'Back to List'
@@ -363,20 +363,20 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                   onClick={() => setMode('censored')}
                   className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
                     mode === 'censored'
-                      ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-[#00a884]/20 border-[#00a884] text-[#00a884]'
+                      : 'bg-[#202c33] border-[#2a3942] text-[#8696a0] hover:text-[#e9edef]'
                   }`}
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  Censored
+                  Safe
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('private')}
                   className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
                     mode === 'private'
-                      ? 'bg-fuchsia-500/15 border-fuchsia-500 text-fuchsia-300'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-[#00a884]/20 border-[#00a884] text-[#00a884]'
+                      : 'bg-[#202c33] border-[#2a3942] text-[#8696a0] hover:text-[#e9edef]'
                   }`}
                 >
                   <Lock className="w-4 h-4" />
@@ -389,14 +389,14 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                 value={scenario}
                 onChange={(e) => setScenario(e.target.value)}
                 placeholder="Optional scenario (e.g. Bandra chai date)"
-                className="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
               />
 
               <div className="grid grid-cols-2 md:flex md:items-center md:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAll((prev) => !prev)}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition"
+                  className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-full text-xs font-medium bg-[#202c33] border border-[#2a3942] text-[#e9edef] hover:bg-[#2a3942] transition"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   {showAll ? 'Matched Only' : 'Show Anyone'}
@@ -404,10 +404,10 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                 <button
                   type="button"
                   onClick={pickRandomPersona}
-                  className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white hover:opacity-90 transition shadow"
+                  className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold bg-[#00a884] hover:bg-[#029070] text-[#111b21] transition shadow"
                 >
                   <Dices className="w-4 h-4" />
-                  Random Pick
+                  Random
                 </button>
               </div>
             </div>
@@ -491,9 +491,9 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                           type="button"
                           disabled={creatingId === p.id}
                           onClick={() => startWithPersona(p)}
-                          className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-indigo-600 text-white transition disabled:opacity-50"
+                          className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#202c33] hover:bg-[#00a884] hover:text-[#111b21] text-[#e9edef] transition disabled:opacity-50"
                         >
-                          {creatingId === p.id ? 'Opening...' : `Chat with ${p.name}`}
+                          {creatingId === p.id ? 'Opening...' : `Message ${p.name}`}
                         </button>
                         {p.is_custom && (
                           <button

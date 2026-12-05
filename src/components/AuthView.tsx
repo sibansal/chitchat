@@ -51,22 +51,19 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-indigo-600/20 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-96 h-96 rounded-full bg-fuchsia-600/20 blur-3xl pointer-events-none" />
-
-      <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 backdrop-blur-xl relative z-10">
+    <div className="min-h-[100dvh] bg-[#0b141a] wa-wallpaper flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="w-full max-w-md bg-[#111b21] border border-[#2a3942] rounded-2xl shadow-2xl p-6 sm:p-8 relative z-10">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg">
-            <Sparkles className="w-6 h-6 text-white" />
+          <div className="w-11 h-11 rounded-full bg-[#00a884] flex items-center justify-center shadow-lg">
+            <Sparkles className="w-6 h-6 text-[#111b21]" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">Chitchat</h1>
-            <p className="text-xs text-slate-400">I am all ears</p>
+            <h1 className="text-xl font-bold tracking-tight text-[#e9edef]">Chitchat</h1>
+            <p className="text-xs text-[#8696a0]">I am all ears</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-950 rounded-xl mb-6 border border-slate-800">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-[#202c33] rounded-xl mb-6 border border-[#2a3942]">
           <button
             type="button"
             onClick={() => {
@@ -74,7 +71,9 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
               setError(null);
             }}
             className={`py-2 text-sm font-medium rounded-lg transition ${
-              tab === 'login' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+              tab === 'login'
+                ? 'bg-[#00a884] text-[#111b21] font-semibold shadow'
+                : 'text-[#8696a0] hover:text-[#e9edef]'
             }`}
           >
             Sign In
@@ -87,8 +86,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
             }}
             className={`py-2 text-sm font-medium rounded-lg transition ${
               tab === 'register'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#00a884] text-[#111b21] font-semibold shadow'
+                : 'text-[#8696a0] hover:text-[#e9edef]'
             }`}
           >
             Create Account
@@ -209,7 +208,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white font-semibold text-sm shadow-lg transition disabled:opacity-50"
+            className="w-full py-2.5 rounded-full bg-[#00a884] hover:bg-[#029070] text-[#111b21] font-semibold text-sm shadow-lg transition disabled:opacity-50"
           >
             {loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Create Account'}
           </button>

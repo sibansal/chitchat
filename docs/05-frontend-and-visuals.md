@@ -2,23 +2,25 @@
 
 This document defines the mobile-first user interface screens, photo lightbox, and image loading card.
 
-## 1. Mobile-First Layout and Core Screens
+## 1. WhatsApp Dark Mode Layout and Core Screens
 
-All screens use `100dvh` height, touch-friendly controls, and safe-area bottom padding on mobile phones.
+All screens use `100dvh` height, WhatsApp dark colors (`#0b141a`, `#111b21`, `#202c33`, `#005c4b`, `#00a884`), and safe-area bottom padding on mobile phones.
 
 1. **Auth View (`AuthView.tsx`)**:
    - Shows the `Chitchat - I am all ears` branding.
    - Supports Sign In and Sign Up tabs without demo login buttons.
    - Sign Up asks for display name, username, email, password, and **gender**.
 2. **Persona Picker (`PersonaPicker.tsx`)**:
-   - Opens as a full-screen sheet on mobile and a modal on desktop.
-   - Shows India-based personas with portrait photos (`PersonaAvatar.tsx`), matched by gender (`man` -> women, `woman` -> men, `trans` -> men) plus custom user personas.
-   - Includes a **Create** form for custom personalities, a **Show Anyone** toggle, a **Reset DP** action, and a **Random Pick** button.
-   - Lets the user choose `Censored` or `Private` mode before starting.
+   - Opens as a full-screen contact sheet on mobile and a modal on desktop.
+   - Shows India-based personas with circular portrait photos (`PersonaAvatar.tsx`), matched by gender (`man` -> women, `woman` -> men, `trans` -> men) plus custom user personas.
+   - Includes a **Create** form for custom personalities, a **Show Anyone** toggle, a **Reset DP** action, and a **Random** button.
+   - Lets the user choose `Safe` (`censored`) or `Private` mode before starting.
 3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx`)**:
-   - On mobile, `ChatSidebar` opens as a slide-over drawer from the header menu button.
-   - On desktop (`md:` and up), `ChatSidebar` stays pinned on the left.
-   - Composer offers a natural **Message** or **Ask for Photo** flow with no exposed AI settings or technical prompts.
+   - On mobile, shows the full-screen WhatsApp chat list (`ChatSidebar.tsx`) with search, mode filters (`All`, `Safe`, `Private`), and a floating green new-chat button.
+   - Selecting a chat opens the full-screen `ChatWindow.tsx` with a mobile back arrow (`ArrowLeft`).
+   - On desktop (`md:` and up), displays the classic two-pane WhatsApp Web split layout.
+   - Messages render on the dark doodle wallpaper (`.wa-wallpaper`) with bubble tails, timestamps, and blue read ticks (`CheckCheck`).
+   - Bottom composer provides a camera toggle to ask for a photo naturally with no exposed AI settings or prompts.
    - Clicking any received photo opens `ImageLightbox`.
 4. **Photo Lightbox (`ImageLightbox.tsx`)**:
    - Opens full-screen when the user clicks a photo in chat.

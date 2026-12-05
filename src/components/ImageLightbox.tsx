@@ -72,11 +72,11 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col"
+      className="fixed inset-0 z-50 bg-[#0b141a]/95 backdrop-blur-md flex flex-col"
       onClick={onClose}
     >
       <div
-        className="px-4 py-3 flex items-center justify-between gap-2 bg-slate-900/70 border-b border-slate-800/80 z-10"
+        className="px-4 py-3 flex items-center justify-between gap-2 bg-[#111b21] border-b border-[#2a3942] z-10"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-1.5">
@@ -122,7 +122,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 setDpSavedNotice(true);
                 window.setTimeout(() => setDpSavedNotice(false), 2000);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-xs font-semibold text-white transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21] transition"
             >
               <UserCheck className="w-3.5 h-3.5" />
               {dpSavedNotice ? 'Saved as DP' : 'Use as DP'}

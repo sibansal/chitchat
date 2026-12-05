@@ -1,13 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Lock,
   LogOut,
   MessageSquarePlus,
+  Search,
   Settings2,
   ShieldCheck,
-  Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
 import type { ChatSummary, Gender, User } from '../types';
 import { getUserPersonaDp, subscribeDpUpdates } from '../utils/dpCache';
@@ -19,8 +18,6 @@ interface ChatSidebarProps {
   chats: ChatSummary[];
   activeChatId: string | null;
   activeView: 'chat' | 'admin';
-  mobileOpen: boolean;
-  onCloseMobile: () => void;
   onSelectChat: (chatId: string) => void;
   onNewChat: () => void;
   onDeleteChat: (chatId: string) => void;
@@ -29,13 +26,17 @@ interface ChatSidebarProps {
   onLogout: () => void;
 }
 
+function formatListTime(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   user,
   chats,
   activeChatId,
   activeView,
-  mobileOpen,
-  onCloseMobile,
   onSelectChat,
   onNewChat,
   onDeleteChat,
@@ -44,151 +45,214 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onLogout,
 }) => {
   const [, setDpTick] = useState(0);
+  const [search, setSearch] = useState('');
+  const [filterMode, setFilterMode] = useState<'all' | 'censored' | 'private'>('all');
   const [confirmChat, setConfirmChat] = useState<ChatSummary | null>(null);
 
   useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
 
+  const filteredChats = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return chats.filter((c) => {
+      if (filterMode !== 'all' && c.mode !== filterMode) return false;
+      if (!q) return true;
+      return (
+        c.title.toLowerCase().includes(q) ||
+        c.persona_name.toLowerCase().includes(q) ||
+        (c.last_message ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [chats, search, filterMode]);
+
   const tokenPct = Math.min(100, Math.round((user.tokens_used / Math.max(1, user.token_quota)) * 100));
-  const imgPct = Math.min(
-    100,
-    Math.round((user.image_credits_used / Math.max(1, user.image_credits_quota)) * 100)
-  );
 
   return (
-    <aside
-      className={`fixed inset-y-0 left-0 z-40 w-[84vw] max-w-80 md:static md:w-76 md:translate-x-0 shrink-0 bg-slate-900 border-r border-slate-800 flex flex-col h-full transition-transform duration-200 ease-out ${
-        mobileOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}
-    >
-      <div className="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow">
-            <Sparkles className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <div className="text-sm font-bold text-white leading-tight">Chitchat</div>
-            <div className="text-[11px] text-slate-400">I am all ears</div>
-          </div>
+    <aside className="w-full bg-[#111b21] border-r border-[#2a3942] flex flex-col h-full relative">
+      {/* WhatsApp Top Bar */}
+      <div className="px-4 py-3 bg-[#202c33] flex items-center justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <div className="text-base font-bold text-[#e9edef] leading-tight">Chitchat</div>
+          <div className="text-[11px] text-[#8696a0]">I am all ears</div>
         </div>
-        <div className="flex items-center gap-1.5">
+
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onNewChat}
-            className="inline-flex items-center gap-1 px-3 py-2 md:px-2.5 md:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
-            title="Start a new chat"
+            className="p-2.5 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-white transition"
+            title="New chat"
+            aria-label="New chat"
           >
-            <MessageSquarePlus className="w-3.5 h-3.5" />
-            New
+            <MessageSquarePlus className="w-5 h-5" />
           </button>
+          {user.role === 'admin' && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className={`p-2.5 rounded-full transition ${
+                activeView === 'admin'
+                  ? 'bg-[#00a884]/20 text-[#00a884]'
+                  : 'text-[#aebac1] hover:bg-[#2a3942] hover:text-white'
+              }`}
+              title="Admin Panel"
+              aria-label="Admin Panel"
+            >
+              <Settings2 className="w-5 h-5" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={onCloseMobile}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 md:hidden"
-            aria-label="Close menu"
+            onClick={onLogout}
+            className="p-2.5 rounded-full text-[#aebac1] hover:bg-[#2a3942] hover:text-rose-300 transition"
+            title="Sign Out"
+            aria-label="Sign Out"
           >
-            <X className="w-4 h-4" />
+            <LogOut className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-        <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-          Conversations ({chats.length})
+      {/* WhatsApp Search + Filter Chips */}
+      <div className="px-3 pt-2.5 pb-2 space-y-2 border-b border-[#202c33] shrink-0">
+        <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#202c33]">
+          <Search className="w-4 h-4 text-[#8696a0] shrink-0" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search or start new chat"
+            className="w-full bg-transparent text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
+          />
         </div>
 
-        {chats.length === 0 ? (
-          <div className="px-3 py-6 text-center text-xs text-slate-500 bg-slate-950/50 rounded-xl border border-slate-800/60">
-            No chats yet. Tap <span className="text-indigo-400 font-medium">New</span> to pick a persona!
+        <div className="flex items-center gap-1.5">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'censored', label: 'Safe' },
+            { id: 'private', label: 'Private' },
+          ].map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setFilterMode(pill.id as 'all' | 'censored' | 'private')}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                filterMode === pill.id
+                  ? 'bg-[#00a884]/20 text-[#00a884]'
+                  : 'bg-[#202c33] text-[#8696a0] hover:text-[#e9edef]'
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* WhatsApp Chat List */}
+      <div className="flex-1 overflow-y-auto">
+        {filteredChats.length === 0 ? (
+          <div className="px-6 py-12 text-center text-xs text-[#8696a0]">
+            {chats.length === 0
+              ? 'No chats yet. Tap the new chat button to start talking.'
+              : 'No conversations match your search.'}
           </div>
         ) : (
-          chats.map((chat) => {
+          filteredChats.map((chat) => {
             const isSelected = activeView === 'chat' && activeChatId === chat.id;
             return (
               <div
                 key={chat.id}
                 onClick={() => onSelectChat(chat.id)}
-                className={`group flex items-center justify-between gap-2 p-2.5 min-h-[52px] rounded-xl cursor-pointer border transition ${
-                  isSelected
-                    ? 'bg-indigo-600/15 border-indigo-500/50 text-white'
-                    : 'bg-transparent border-transparent hover:bg-slate-800/60 text-slate-300'
+                className={`group flex items-center gap-3 px-3.5 py-3 cursor-pointer transition border-b border-[#202c33]/70 ${
+                  isSelected ? 'bg-[#2a3942]' : 'hover:bg-[#202c33]'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <PersonaAvatar
-                    name={chat.persona_name}
-                    avatarUrl={getUserPersonaDp(user.id, chat.persona_id) ?? chat.persona_avatar_url}
-                    avatarEmoji={chat.persona_avatar}
-                    accentColor={chat.persona_color}
-                    sizeClass="w-10 h-10"
-                    textClass="text-lg"
-                    roundedClass="rounded-xl"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold truncate">{chat.title}</span>
+                <PersonaAvatar
+                  name={chat.persona_name}
+                  avatarUrl={getUserPersonaDp(user.id, chat.persona_id) ?? chat.persona_avatar_url}
+                  avatarEmoji={chat.persona_avatar}
+                  accentColor={chat.persona_color}
+                  sizeClass="w-12 h-12"
+                  textClass="text-xl"
+                  roundedClass="rounded-full"
+                />
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[15px] font-medium text-[#e9edef] truncate">
+                        {chat.persona_name}
+                      </span>
                       {chat.mode === 'private' ? (
-                        <span title="Private Uncensored">
-                          <Lock className="w-3 h-3 text-fuchsia-400 shrink-0" />
+                        <span title="Private Chat">
+                          <Lock className="w-3 h-3 text-[#00a884] shrink-0" />
                         </span>
                       ) : (
-                        <span title="Censored">
-                          <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span title="Safe Chat">
+                          <ShieldCheck className="w-3 h-3 text-[#8696a0] shrink-0" />
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate">
+                    <span className="text-[11px] text-[#8696a0] shrink-0">
+                      {formatListTime(chat.updated_at)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <div className="text-[13px] text-[#8696a0] truncate">
                       {chat.last_message || chat.persona_tagline}
                     </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmChat(chat);
+                      }}
+                      className="md:opacity-0 md:group-hover:opacity-100 p-1 rounded text-[#8696a0] hover:text-rose-400 transition shrink-0"
+                      title="Delete chat"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setConfirmChat(chat);
-                  }}
-                  className="md:opacity-0 md:group-hover:opacity-100 p-1.5 rounded text-slate-500 hover:text-rose-400 transition"
-                  title="Delete chat"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
               </div>
             );
           })
         )}
       </div>
 
-      <div className="p-3.5 border-t border-slate-800 space-y-3 bg-slate-950/60 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-[11px] text-slate-400">
-            <span>Chat Tokens</span>
-            <span className="font-mono text-slate-300">
-              {user.tokens_used.toLocaleString()} / {user.token_quota.toLocaleString()}
-            </span>
-          </div>
-          <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div className="h-full bg-indigo-500" style={{ width: `${tokenPct}%` }} />
+      {/* Mobile Floating New Chat FAB (WhatsApp style) */}
+      <button
+        type="button"
+        onClick={onNewChat}
+        className="md:hidden fixed bottom-24 right-5 z-20 w-14 h-14 rounded-2xl bg-[#00a884] hover:bg-[#029070] text-[#111b21] shadow-xl flex items-center justify-center transition active:scale-95"
+        aria-label="Start new chat"
+      >
+        <MessageSquarePlus className="w-6 h-6" />
+      </button>
+
+      {/* Bottom Profile & Gender Bar */}
+      <div className="px-4 py-3 border-t border-[#2a3942] bg-[#202c33]/70 space-y-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#e9edef] truncate flex items-center gap-1.5">
+              {user.display_name}
+              {user.role === 'admin' && (
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#00a884]/20 text-[#00a884]">
+                  ADMIN
+                </span>
+              )}
+            </div>
+            <div className="text-[10px] text-[#8696a0] truncate">
+              Tokens: {user.tokens_used.toLocaleString()} / {user.token_quota.toLocaleString()} • Photos:{' '}
+              {user.image_credits_used}/{user.image_credits_quota}
+            </div>
           </div>
 
-          <div className="flex justify-between text-[11px] text-slate-400 pt-1">
-            <span>Image Credits</span>
-            <span className="font-mono text-slate-300">
-              {user.image_credits_used} / {user.image_credits_quota}
-            </span>
-          </div>
-          <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div className="h-full bg-fuchsia-500" style={{ width: `${imgPct}%` }} />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-            Your Gender (Persona Filter)
-          </label>
           <select
             value={user.gender}
             onChange={(e) => onChangeGender(e.target.value as Gender)}
-            className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+            aria-label="Your gender"
+            className="px-2 py-1 rounded-lg bg-[#111b21] border border-[#2a3942] text-[11px] text-[#e9edef] focus:outline-none focus:border-[#00a884]"
           >
             <option value="woman">Woman</option>
             <option value="man">Man</option>
@@ -197,44 +261,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             <option value="prefer_not_to_say">Prefer not to say</option>
           </select>
         </div>
-
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-white truncate flex items-center gap-1.5">
-              {user.display_name}
-              {user.role === 'admin' && (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  ADMIN
-                </span>
-              )}
-            </div>
-            <div className="text-[10px] text-slate-500 truncate">@{user.username}</div>
-          </div>
-
-          <div className="flex items-center gap-1">
-            {user.role === 'admin' && (
-              <button
-                type="button"
-                onClick={onOpenAdmin}
-                className={`p-2 rounded-lg border transition ${
-                  activeView === 'admin'
-                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
-                }`}
-                title="Admin Panel"
-              >
-                <Settings2 className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onLogout}
-              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-rose-300 transition"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="h-1 bg-[#2a3942] rounded-full overflow-hidden">
+          <div className="h-full bg-[#00a884]" style={{ width: `${tokenPct}%` }} />
         </div>
       </div>
 

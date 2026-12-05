@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Dices, Menu, MessageSquarePlus, Sparkles } from 'lucide-react';
+import { Lock, MessageSquarePlus } from 'lucide-react';
 import { authApi, chatsApi, getStoredToken, setStoredToken } from './api/client';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthView } from './components/AuthView';
@@ -15,7 +15,6 @@ export function App() {
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<'chat' | 'admin'>('chat');
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -30,10 +29,16 @@ export function App() {
       .finally(() => setAuthChecking(false));
   }, []);
 
-  async function refreshChats(selectFirst = false) {
+  async function refreshChats(selectFirstOnDesktop = false) {
     const res = await chatsApi.list();
     setChats(res.chats);
-    if (selectFirst && res.chats.length > 0 && !activeChatId) {
+    if (
+      selectFirstOnDesktop &&
+      typeof window !== 'undefined' &&
+      window.innerWidth >= 768 &&
+      res.chats.length > 0 &&
+      !activeChatId
+    ) {
       setActiveChatId(res.chats[0].id);
     }
   }
@@ -55,7 +60,9 @@ export function App() {
     setChats((prev) => {
       const next = prev.filter((c) => c.id !== chatId);
       if (activeChatId === chatId) {
-        setActiveChatId(next[0]?.id ?? null);
+        setActiveChatId(
+          typeof window !== 'undefined' && window.innerWidth >= 768 ? (next[0]?.id ?? null) : null
+        );
       }
       return next;
     });
@@ -67,12 +74,11 @@ export function App() {
     setChats([]);
     setActiveChatId(null);
     setActiveView('chat');
-    setMobileSidebarOpen(false);
   }
 
   if (authChecking) {
     return (
-      <div className="min-h-[100dvh] bg-slate-950 flex items-center justify-center text-sm text-slate-400">
+      <div className="min-h-[100dvh] bg-[#0b141a] flex items-center justify-center text-sm text-[#8696a0]">
         Loading Chitchat...
       </div>
     );
@@ -82,110 +88,96 @@ export function App() {
     return <AuthView onAuthenticated={(u) => setUser(u)} />;
   }
 
+  // On mobile (< md), show full-screen Chats list when no chat or admin is open.
+  const showMobileList = activeView === 'chat' && !activeChatId;
+
   return (
-    <div className="h-[100dvh] w-full bg-slate-950 text-slate-100 flex overflow-hidden relative">
-      {mobileSidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-xs md:hidden"
-          onClick={() => setMobileSidebarOpen(false)}
-        />
-      )}
-
-      <ChatSidebar
-        user={user}
-        chats={chats}
-        activeChatId={activeChatId}
-        activeView={activeView}
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-        onSelectChat={(id) => {
-          setActiveChatId(id);
-          setActiveView('chat');
-          setMobileSidebarOpen(false);
-        }}
-        onNewChat={() => {
-          setMobileSidebarOpen(false);
-          setPickerOpen(true);
-        }}
-        onDeleteChat={handleDeleteChat}
-        onChangeGender={handleChangeGender}
-        onOpenAdmin={() => {
-          setActiveView('admin');
-          setMobileSidebarOpen(false);
-        }}
-        onLogout={handleLogout}
-      />
-
-      {activeView === 'admin' && user.role === 'admin' ? (
-        <AdminPanel
-          onBackToChat={() => setActiveView('chat')}
-          onOpenMobileMenu={() => setMobileSidebarOpen(true)}
-        />
-      ) : activeChatId ? (
-        <ChatWindow
-          chatId={activeChatId}
-          userId={user.id}
-          onOpenMobileMenu={() => setMobileSidebarOpen(true)}
-          onChatUpdated={(updated) => {
-            setChats((prev) =>
-              prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c))
-            );
+    <div className="h-[100dvh] w-full bg-[#0b141a] text-[#e9edef] flex overflow-hidden">
+      <div
+        className={`${
+          showMobileList ? 'flex w-full' : 'hidden'
+        } md:flex md:w-84 lg:w-96 shrink-0 h-full`}
+      >
+        <ChatSidebar
+          user={user}
+          chats={chats}
+          activeChatId={activeChatId}
+          activeView={activeView}
+          onSelectChat={(id) => {
+            setActiveChatId(id);
+            setActiveView('chat');
           }}
-          onQuotaUpdated={(tokensUsed, imageCreditsUsed) => {
-            setUser((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    tokens_used: tokensUsed >= 0 ? tokensUsed : prev.tokens_used,
-                    image_credits_used:
-                      imageCreditsUsed !== undefined ? imageCreditsUsed : prev.image_credits_used,
-                  }
-                : prev
-            );
-          }}
+          onNewChat={() => setPickerOpen(true)}
+          onDeleteChat={handleDeleteChat}
+          onChangeGender={handleChangeGender}
+          onOpenAdmin={() => setActiveView('admin')}
+          onLogout={handleLogout}
         />
-      ) : (
-        <main className="flex-1 flex flex-col bg-slate-950 min-w-0">
-          <div className="md:hidden px-4 py-3 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setMobileSidebarOpen(true)}
-              className="p-2 rounded-xl bg-slate-800 text-slate-200"
-              aria-label="Open menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <span className="text-sm font-bold text-white">Chitchat</span>
-            <button
-              type="button"
-              onClick={() => setPickerOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white"
-            >
-              New
-            </button>
-          </div>
+      </div>
 
-          <div className="flex-1 flex items-center justify-center p-6">
-            <div className="max-w-md text-center space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg">
-                <Sparkles className="w-7 h-7 text-white" />
+      <div
+        className={`${
+          showMobileList ? 'hidden' : 'flex'
+        } md:flex flex-1 h-full min-w-0 flex-col`}
+      >
+        {activeView === 'admin' && user.role === 'admin' ? (
+          <AdminPanel
+            onBackToChat={() => setActiveView('chat')}
+            onOpenMobileMenu={() => setActiveView('chat')}
+          />
+        ) : activeChatId ? (
+          <ChatWindow
+            chatId={activeChatId}
+            userId={user.id}
+            onBackMobile={() => setActiveChatId(null)}
+            onChatUpdated={(updated) => {
+              setChats((prev) =>
+                prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c))
+              );
+            }}
+            onQuotaUpdated={(tokensUsed, imageCreditsUsed) => {
+              setUser((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      tokens_used: tokensUsed >= 0 ? tokensUsed : prev.tokens_used,
+                      image_credits_used:
+                        imageCreditsUsed !== undefined
+                          ? imageCreditsUsed
+                          : prev.image_credits_used,
+                    }
+                  : prev
+              );
+            }}
+          />
+        ) : (
+          <main className="flex-1 flex flex-col items-center justify-center p-8 bg-[#222e35] border-b-[6px] border-[#00a884] text-center">
+            <div className="max-w-md space-y-5">
+              <div className="w-20 h-20 mx-auto rounded-full bg-[#2a3942] border border-[#3b4a54] flex items-center justify-center shadow-lg">
+                <MessageSquarePlus className="w-9 h-9 text-[#00a884]" />
               </div>
-              <h1 className="text-xl font-bold text-white">Namaste, {user.display_name}</h1>
-              <p className="text-sm text-slate-400">
-                Start a real, human-like chat with a persona matched to your profile, bind custom context, or share photos.
-              </p>
+              <div>
+                <h1 className="text-2xl font-light text-[#e9edef]">Chitchat</h1>
+                <p className="text-sm text-[#8696a0] mt-2 leading-relaxed">
+                  I am all ears. Select a conversation on the left or start a new chat with a persona matched to your profile.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-sm font-semibold text-white shadow-lg hover:opacity-90 transition"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#00a884] hover:bg-[#029070] text-sm font-semibold text-[#111b21] transition shadow"
               >
                 <MessageSquarePlus className="w-4 h-4" />
-                Pick a Persona or <Dices className="w-4 h-4" /> Roll Random
+                Start New Chat
               </button>
+              <div className="pt-4 flex items-center justify-center gap-1.5 text-xs text-[#667781]">
+                <Lock className="w-3.5 h-3.5" />
+                Private chats & safety guardrails active
+              </div>
             </div>
-          </div>
-        </main>
-      )}
+          </main>
+        )}
+      </div>
 
       {pickerOpen && (
         <PersonaPicker

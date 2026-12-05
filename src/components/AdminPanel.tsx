@@ -360,20 +360,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950 overflow-hidden">
-      <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-3">
+    <div className="flex-1 flex flex-col h-full min-w-0 bg-[#0b141a] overflow-hidden">
+      <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#2a3942] bg-[#202c33] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="p-2 rounded-xl bg-slate-800/80 text-slate-200 md:hidden shrink-0"
-            aria-label="Open menu"
+            className="p-2 rounded-full bg-[#2a3942] text-[#e9edef] md:hidden shrink-0"
+            aria-label="Back to chats"
           >
             <Menu className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold text-white truncate">Admin Panel</h1>
-            <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+            <h1 className="text-base sm:text-lg font-bold text-[#e9edef] truncate">Admin Panel</h1>
+            <p className="text-[11px] sm:text-xs text-[#8696a0] truncate">
               Manage chat and image API configs, sizes, custom params, tokens, and guardrails
             </p>
           </div>
@@ -381,13 +381,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToChat, onOpenMobi
         <button
           type="button"
           onClick={onBackToChat}
-          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white shrink-0"
+          className="px-4 py-2 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21] shrink-0"
         >
           Back
         </button>
       </header>
 
-      <div className="px-4 sm:px-6 pt-2 border-b border-slate-800 bg-slate-900/40 flex gap-2 overflow-x-auto whitespace-nowrap">
+      <div className="px-4 sm:px-6 pt-2 border-b border-[#2a3942] bg-[#111b21] flex gap-2 overflow-x-auto whitespace-nowrap">
         {[
           { id: 'apis', label: 'AI API Configs', icon: Cpu },
           { id: 'tokens', label: 'Tokens & Quotas', icon: KeyRound },

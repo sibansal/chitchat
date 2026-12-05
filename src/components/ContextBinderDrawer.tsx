@@ -65,13 +65,13 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
   }
 
   return (
-    <div className="fixed inset-y-0 right-0 z-40 w-full max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col">
-      <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+    <div className="fixed inset-y-0 right-0 z-40 w-full max-w-md bg-[#111b21] border-l border-[#2a3942] shadow-2xl flex flex-col">
+      <div className="px-5 py-4 bg-[#202c33] border-b border-[#2a3942] flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-indigo-400" />
+          <BookOpen className="w-5 h-5 text-[#00a884]" />
           <div>
-            <h3 className="text-sm font-bold text-white">Chat Context Binder</h3>
-            <p className="text-[11px] text-slate-400">
+            <h3 className="text-sm font-bold text-[#e9edef]">Contact & Context Info</h3>
+            <p className="text-[11px] text-[#8696a0]">
               Remembered across every reply in this chat
             </p>
           </div>
@@ -186,7 +186,7 @@ export const ContextBinderDrawer: React.FC<ContextBinderDrawerProps> = ({
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#00a884] hover:bg-[#029070] text-[#111b21] disabled:opacity-50"
         >
           <Save className="w-3.5 h-3.5" />
           {saving ? 'Saving...' : 'Save Context'}
