@@ -95,7 +95,7 @@ export const ImageLoadingCard: React.FC = () => {
   return (
     <div className="w-56 sm:w-64 rounded-lg rounded-tl-none bg-[#202c33] px-3 py-2.5 shadow-sm relative wa-tail-in border border-[#2a3942]/60">
       <div className="flex items-center gap-3">
-        {/* Compact WhatsApp-style circular loader ring */}
+        {/* Single compact WhatsApp-style circular progress ring synced with Image API */}
         <div className="relative w-9 h-9 shrink-0 flex items-center justify-center">
           <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
             <circle
@@ -119,22 +119,7 @@ export const ImageLoadingCard: React.FC = () => {
               className="transition-all duration-300"
             />
           </svg>
-          <svg
-            className="absolute inset-0 w-9 h-9 animate-spin text-[#00a884]/45"
-            viewBox="0 0 36 36"
-          >
-            <circle
-              cx="18"
-              cy="18"
-              r={radius}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray="16 80"
-            />
-          </svg>
-          <Camera className="w-3.5 h-3.5 text-[#00a884] relative z-10" />
+          <Camera className="w-3.5 h-3.5 text-[#00a884] absolute" />
         </div>
 
         <div className="flex-1 min-w-0">

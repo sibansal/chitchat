@@ -84,7 +84,8 @@ chitchat/
 │       ├── PersonaProfileDrawer.tsx# WhatsApp Contact Info drawer opened from AI DP
 │       ├── ContextBinderDrawer.tsx # Scenario, pinned facts, and notes panel
 │       ├── UserSettingsModal.tsx   # User account, locked gender notice, and token/image quotas
-│       └── AdminPanel.tsx          # WhatsApp-themed AI API settings, token, and user admin UI
+│       ├── AdminPersonasTab.tsx    # Admin AI personality list, dice AI generator, and create form
+│       └── AdminPanel.tsx          # WhatsApp-themed AI API settings, persona, token, and user admin UI
 └── tests/                  # Vitest unit and integration tests
 ```
 

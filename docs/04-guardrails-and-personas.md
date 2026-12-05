@@ -46,8 +46,9 @@ The persona picker applies these default rules:
 3. `trans` shows `man` personas by default.
 4. `non_binary` and `prefer_not_to_say` show all personas.
 5. **Show Anyone Toggle**: Lets any user view and pick from the full roster.
-6. **Custom Personas**: Users can create and delete their own private custom personalities via `POST /api/personas` and `DELETE /api/personas/:id`.
-7. **Random Pick Button**: Selects one random persona from the active filtered list and starts a chat.
+6. **User Custom Personas**: Users can create and delete their own private custom personalities via `POST /api/personas` and `DELETE /api/personas/:id`.
+7. **Admin Global Personas and AI Dice Generator**: Admins manage all personalities in `AdminPanel.tsx` (`GET /api/admin/personas`, `POST /api/admin/personas`, `DELETE /api/admin/personas/:id`) and can generate both text fields and a portrait image from an optional prompt or random dice click (`POST /api/admin/personas/generate` and `POST /api/admin/personas/generate-image`).
+8. **Random Pick Button**: Selects one random persona from the active filtered list and starts a chat.
 
 ## 4. Seeded AI Personas (India-Based with Portrait Photos)
 

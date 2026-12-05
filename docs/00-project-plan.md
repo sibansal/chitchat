@@ -48,7 +48,7 @@ This document records the project plan, scope, and implementation status.
 - [x] Hard safety guardrail blocks severe harm in both `censored` and `private` modes.
 - [x] Uncensored request inside `censored` chat triggers a playful, gender-tailored response.
 - [x] Private chat mode permits mature creative chat inside hard safety limits.
-- [x] Admin panel manages multiple Chat and Image API configs, sizes, prompt appends, negative prompts, `Phi 1.618` ratio, tokens, and guardrails.
+- [x] Admin panel manages multiple Chat and Image API configs, AI personalities (with Random Dice + optional prompt AI generation and portrait photos), tokens, and guardrails.
 - [x] All screens, forms, tabs, inputs, and Admin Panel match WhatsApp Dark Mode colors and `Chitchat - I am all ears` branding with no demo login buttons.
 - [x] Yes/No confirmation modal (`ConfirmDialog`) protects delete actions on API configs, custom personas, facts, chats, and tokens.
 - [x] All 11 Vitest tests pass and Vite + TypeScript production build succeeds.

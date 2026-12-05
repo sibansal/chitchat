@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Save,
   Shield,
+  Sparkles,
   Trash2,
   Users,
   XCircle,
@@ -26,6 +27,7 @@ import type {
   Persona,
   User,
 } from '../types';
+import { AdminPersonasTab } from './AdminPersonasTab';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminPanelProps {
@@ -139,7 +141,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   desktopSidebarHidden,
   onShowSidebarDesktop,
 }) => {
-  const [tab, setTab] = useState<'apis' | 'tokens' | 'users'>('apis');
+  const [tab, setTab] = useState<'apis' | 'personas' | 'tokens' | 'users'>('apis');
   const [configs, setConfigs] = useState<AiApiConfig[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<SaveApiConfigPayload>(emptyConfigForm('chat'));
@@ -412,6 +414,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <div className="px-4 sm:px-6 pt-2 border-b border-[#2a3942] bg-[#111b21] flex gap-2 overflow-x-auto whitespace-nowrap">
         {[
           { id: 'apis', label: 'AI API Configs', icon: Cpu },
+          { id: 'personas', label: 'AI Personas', icon: Sparkles },
           { id: 'tokens', label: 'Tokens & Quotas', icon: KeyRound },
           { id: 'users', label: 'Users & Guardrails', icon: Users },
         ].map((item) => {
@@ -420,7 +423,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id as 'apis' | 'tokens' | 'users')}
+              onClick={() => setTab(item.id as 'apis' | 'personas' | 'tokens' | 'users')}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition ${
                 tab === item.id
                   ? 'border-[#00a884] text-[#00a884]'
@@ -916,6 +919,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </form>
           </div>
+        )}
+
+        {tab === 'personas' && (
+          <AdminPersonasTab
+            inputCls={inputCls}
+            onPersonasChanged={() => {
+              void loadAll();
+            }}
+            onRequestConfirm={(opts) => {
+              setConfirmState({
+                title: opts.title,
+                message: opts.message,
+                onConfirm: async () => {
+                  setConfirmState(null);
+                  await opts.onConfirm();
+                },
+              });
+            }}
+          />
         )}
 
         {tab === 'tokens' && (

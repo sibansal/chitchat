@@ -155,3 +155,34 @@ export interface LmStudioModel {
   state?: string;
   architecture?: string;
 }
+
+export interface AdminPersona {
+  id: string;
+  name: string;
+  tagline: string;
+  bio: string;
+  avatar_emoji: string;
+  avatar_url?: string;
+  face_description?: string;
+  accent_color: string;
+  persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+  traits: string[];
+  system_prompt: string;
+  opener_message: string;
+  created_by_user_id: string | null;
+  creator_username: string | null;
+}
+
+export interface GeneratedPersonaDraft {
+  name: string;
+  persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+  tagline: string;
+  bio: string;
+  traits: string[];
+  face_description: string;
+  system_prompt: string;
+  opener_message: string;
+  avatar_emoji: string;
+  accent_color: string;
+  avatar_url: string;
+}

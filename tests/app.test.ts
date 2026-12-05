@@ -438,4 +438,91 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
 
     await db.close();
   });
+
+  it('allows admin to generate AI personas via Chat + Image APIs, save, and delete existing ones', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const alexLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'alex', password: 'user1234' });
+    const alexToken = alexLogin.body.token as string;
+
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'admin', password: 'admin1234' });
+    const adminToken = adminLogin.body.token as string;
+
+    const denied = await request(app)
+      .get('/api/admin/personas')
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(denied.status).toBe(403);
+
+    globalThis.fetch = vi.fn(async (url) => {
+      const target = String(url);
+      if (target.includes('/sdapi/v1/txt2img')) {
+        return new Response(JSON.stringify({ images: ['ZmFrZV9wb3J0cmFpdA=='] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  name: 'Tara Fonseca',
+                  persona_gender: 'woman',
+                  tagline: 'Assagao coffee roaster in Goa',
+                  bio: 'Roasts small-batch Arabica and watches sunsets from Chapora Fort.',
+                  traits: ['Goa', 'Espresso', 'Warm'],
+                  face_description: 'Curly dark hair, warm smile, olive skin',
+                  system_prompt: 'I am Tara from Assagao, playful and grounded.',
+                  opener_message: 'Hey! Just pulled a fresh espresso shot, how is your day going?',
+                  avatar_emoji: '☕',
+                  portrait_prompt: 'sunny portrait of a young Goan woman in a sunlit cafe',
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const genRes = await request(app)
+      .post('/api/admin/personas/generate')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ prompt: 'Goan coastal coffee roaster' });
+    expect(genRes.status).toBe(200);
+    expect(genRes.body.draft.name).toBe('Tara Fonseca');
+    expect(genRes.body.draft.avatar_url).toBe('data:image/png;base64,ZmFrZV9wb3J0cmFpdA==');
+
+    const saveRes = await request(app)
+      .post('/api/admin/personas')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(genRes.body.draft);
+    expect(saveRes.status).toBe(201);
+    const createdId = saveRes.body.persona.id as string;
+
+    const listForUser = await request(app)
+      .get('/api/personas?onlyRecommended=true')
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(listForUser.body.personas.some((p: { id: string }) => p.id === createdId)).toBe(true);
+
+    const adminDelete = await request(app)
+      .delete(`/api/admin/personas/${createdId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminDelete.status).toBe(200);
+
+    const afterAdminList = await request(app)
+      .get('/api/admin/personas')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(afterAdminList.body.personas.some((p: { id: string }) => p.id === createdId)).toBe(
+      false
+    );
+
+    await db.close();
+  });
 });

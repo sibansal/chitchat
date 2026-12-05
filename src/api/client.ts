@@ -1,4 +1,5 @@
 import type {
+  AdminPersona,
   AiApiConfig,
   AiSettings,
   ApiTokenItem,
@@ -7,6 +8,7 @@ import type {
   ChatMode,
   ChatSummary,
   Gender,
+  GeneratedPersonaDraft,
   GuardrailTrigger,
   LmStudioModel,
   Persona,
@@ -393,6 +395,51 @@ export const adminApi = {
     return apiFetch<{
       decision: { allowed: boolean; trigger: GuardrailTrigger; reply?: string; reason?: string };
     }>('/api/admin/guardrail-check', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  listPersonas() {
+    return apiFetch<{ personas: AdminPersona[] }>('/api/admin/personas');
+  },
+  createPersona(payload: {
+    name: string;
+    persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+    tagline: string;
+    bio: string;
+    traits: string[];
+    face_description: string;
+    system_prompt: string;
+    opener_message: string;
+    avatar_emoji: string;
+    accent_color: string;
+    avatar_url: string;
+  }) {
+    return apiFetch<{ persona: AdminPersona }>('/api/admin/personas', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  deletePersona(id: string) {
+    return apiFetch<{ ok: boolean }>(`/api/admin/personas/${id}`, { method: 'DELETE' });
+  },
+  generatePersona(prompt?: string) {
+    return apiFetch<{ draft: GeneratedPersonaDraft; imageError: string | null }>(
+      '/api/admin/personas/generate',
+      {
+        method: 'POST',
+        body: JSON.stringify({ prompt: prompt?.trim() || undefined }),
+      }
+    );
+  },
+  generatePersonaImage(payload: {
+    prompt?: string;
+    name?: string;
+    persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+    tagline?: string;
+    face_description?: string;
+  }) {
+    return apiFetch<{ avatar_url: string }>('/api/admin/personas/generate-image', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

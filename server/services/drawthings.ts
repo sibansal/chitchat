@@ -9,7 +9,12 @@ function normalizeBaseUrl(url: string): string {
 }
 
 function loadPersonaAvatarBase64(avatarUrl: string): string | null {
-  if (!avatarUrl || !avatarUrl.startsWith('/avatars/')) return null;
+  if (!avatarUrl) return null;
+  if (avatarUrl.startsWith('data:image/')) {
+    const commaIdx = avatarUrl.indexOf(',');
+    return commaIdx >= 0 ? avatarUrl.slice(commaIdx + 1) : null;
+  }
+  if (!avatarUrl.startsWith('/avatars/')) return null;
   const localPath = path.resolve(process.cwd(), 'public', avatarUrl.replace(/^\/+/, ''));
   try {
     if (fs.existsSync(localPath)) {

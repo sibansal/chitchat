@@ -11,10 +11,10 @@ import {
   resolveApiConfig,
 } from '../db/queries.js';
 import { createAuthMiddleware, toPublicUser } from '../middleware/auth.js';
-import { checkImageConfigStatus } from '../services/drawthings.js';
+import { checkImageConfigStatus, generateConfiguredImage } from '../services/drawthings.js';
 import { evaluateGuardrail } from '../services/guardrails.js';
-import { fetchChatConfigModels } from '../services/lmstudio.js';
-import type { UserRecord } from '../types.js';
+import { fetchChatConfigModels, streamChatCompletion } from '../services/lmstudio.js';
+import type { PersonaRecord, UserRecord } from '../types.js';
 import { createApiTokenSecret } from '../utils/crypto.js';
 
 const updateSettingsSchema = z.object({
@@ -102,6 +102,73 @@ const guardrailTestSchema = z.object({
   gender: z.enum(['woman', 'man', 'trans', 'non_binary', 'prefer_not_to_say']),
   persona_id: z.string().optional(),
 });
+
+const adminCreatePersonaSchema = z.object({
+  name: z.string().trim().min(2).max(48),
+  persona_gender: z.enum(['woman', 'man', 'trans', 'non_binary']),
+  tagline: z.string().trim().min(2).max(120),
+  bio: z.string().trim().min(4).max(800),
+  traits: z.array(z.string().trim().min(1).max(28)).max(8).default([]),
+  face_description: z.string().trim().max(500).default(''),
+  system_prompt: z.string().trim().max(1200).default(''),
+  opener_message: z.string().trim().max(500).default(''),
+  avatar_emoji: z.string().trim().max(8).default('✨'),
+  accent_color: z.string().trim().max(24).default('#00a884'),
+  avatar_url: z.string().trim().max(2000000).default(''),
+});
+
+const generatePersonaSchema = z.object({
+  prompt: z.string().trim().max(500).optional(),
+});
+
+const generatePersonaImageSchema = z.object({
+  prompt: z.string().trim().max(500).optional(),
+  name: z.string().trim().max(60).optional(),
+  persona_gender: z.enum(['woman', 'man', 'trans', 'non_binary']).default('woman'),
+  tagline: z.string().trim().max(120).optional(),
+  face_description: z.string().trim().max(500).optional(),
+});
+
+function extractJsonObjectFromLlm(raw: string): Record<string, unknown> | null {
+  const cleaned = raw.trim().replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+  const tryParse = (candidate: string) => {
+    try {
+      const parsed = JSON.parse(candidate);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  const direct = tryParse(cleaned);
+  if (direct) return direct;
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return tryParse(cleaned.slice(firstBrace, lastBrace + 1));
+  }
+  return null;
+}
+
+function makePersonaSlug(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  return `${base || 'persona'}-${randomUUID().slice(0, 8)}`;
+}
+
+function buildPersonaDeflections() {
+  return {
+    man: `Easy there, handsome! We are still in safe chat — open a Private Chat with me if you want to drop the filter.`,
+    woman: `Whoa, bold move, gorgeous! Let us keep this chat safe, or open a Private Chat if you want the unfiltered me.`,
+    trans: `Haha, smooth! Keep this thread safe for now, or start a Private Chat if you want the filter off.`,
+    non_binary: `Ooh, spicy energy! Let us keep this thread safe, or open a Private Chat for uncensored mode.`,
+    prefer_not_to_say: `Whoa there! This chat is in safe mode — open a Private Chat if you want to take the filter off.`,
+  };
+}
 
 export function createAdminRouter(db: DbClient): Router {
   const router = Router();
@@ -596,6 +663,310 @@ export function createAdminRouter(db: DbClient): Router {
     });
 
     res.json({ decision });
+  });
+
+  router.get('/personas', async (_req, res) => {
+    const rows = await db.query<PersonaRecord & { creator_username: string | null }>(
+      `SELECT p.*, u.username AS creator_username
+       FROM personalities p
+       LEFT JOIN users u ON u.id = p.created_by_user_id
+       ORDER BY CASE WHEN p.created_by_user_id IS NULL THEN 0 ELSE 1 END ASC, p.name ASC`
+    );
+
+    res.json({
+      personas: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        tagline: r.tagline,
+        bio: r.bio,
+        avatar_emoji: r.avatar_emoji,
+        avatar_url: r.avatar_url,
+        face_description: r.face_description,
+        accent_color: r.accent_color,
+        persona_gender: r.persona_gender,
+        traits: JSON.parse(r.traits_json),
+        system_prompt: r.system_prompt,
+        opener_message: r.opener_message,
+        created_by_user_id: r.created_by_user_id ?? null,
+        creator_username: r.creator_username ?? null,
+      })),
+    });
+  });
+
+  router.post('/personas', async (req, res) => {
+    const parsed = adminCreatePersonaSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid persona details.' });
+      return;
+    }
+
+    const d = parsed.data;
+    const id = makePersonaSlug(d.name);
+    const traits = d.traits.length > 0 ? d.traits : [d.persona_gender, 'Conversational'];
+    const systemPrompt =
+      d.system_prompt ||
+      `I am ${d.name} (${d.tagline}). ${d.bio} I text casually in natural English like a real friend, remember earlier messages, and never sound like a bot.`;
+    const opener =
+      d.opener_message ||
+      `Hey! Just wrapped up my afternoon and felt like texting. How is your day treating you?`;
+    const targetGenders =
+      d.persona_gender === 'woman'
+        ? ['man', 'non_binary', 'prefer_not_to_say']
+        : d.persona_gender === 'man'
+          ? ['woman', 'trans', 'non_binary', 'prefer_not_to_say']
+          : ['man', 'woman', 'trans', 'non_binary', 'prefer_not_to_say'];
+
+    await db.execute(
+      `INSERT INTO personalities (
+        id, name, tagline, bio, avatar_emoji, avatar_url, face_description, accent_color,
+        persona_gender, target_user_genders, traits_json,
+        system_prompt, opener_message, playful_deflections_json, created_by_user_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NULL)`,
+      [
+        id,
+        d.name,
+        d.tagline,
+        d.bio,
+        d.avatar_emoji,
+        d.avatar_url,
+        d.face_description,
+        d.accent_color,
+        d.persona_gender,
+        JSON.stringify(targetGenders),
+        JSON.stringify(traits),
+        systemPrompt,
+        opener,
+        JSON.stringify(buildPersonaDeflections()),
+      ]
+    );
+
+    const created = (await getPersonaById(db, id))!;
+    res.status(201).json({
+      persona: {
+        id: created.id,
+        name: created.name,
+        tagline: created.tagline,
+        bio: created.bio,
+        avatar_emoji: created.avatar_emoji,
+        avatar_url: created.avatar_url,
+        face_description: created.face_description,
+        accent_color: created.accent_color,
+        persona_gender: created.persona_gender,
+        traits: JSON.parse(created.traits_json),
+        system_prompt: created.system_prompt,
+        opener_message: created.opener_message,
+        created_by_user_id: null,
+        creator_username: null,
+      },
+    });
+  });
+
+  router.delete('/personas/:id', async (req, res) => {
+    const targetId = String(req.params.id);
+    const existing = await getPersonaById(db, targetId);
+    if (!existing) {
+      res.status(404).json({ error: 'Persona not found.' });
+      return;
+    }
+
+    await db.execute('DELETE FROM chats WHERE persona_id = $1', [targetId]);
+    await db.execute('DELETE FROM personalities WHERE id = $1', [targetId]);
+    res.json({ ok: true });
+  });
+
+  router.post('/personas/generate', async (req, res) => {
+    const parsed = generatePersonaSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid persona generator prompt.' });
+      return;
+    }
+
+    const userPrompt = parsed.data.prompt?.trim() ?? '';
+    const chatApiConfig = await resolveApiConfig(db, 'chat');
+    const existingNamesRows = await db.query<{ name: string }>('SELECT name FROM personalities');
+    const existingNames = existingNamesRows.map((r) => r.name).join(', ');
+
+    const systemInstruction =
+      'You design realistic, warm, memorable AI chat personalities. Return ONLY one valid JSON object with no markdown fences or extra commentary.';
+    const generationPrompt = [
+      userPrompt
+        ? `Create a fresh unique AI chat personality based on this idea: "${userPrompt}".`
+        : 'Create a fresh, random, memorable India-based or global AI chat personality.',
+      existingNames ? `Do NOT reuse these existing names: ${existingNames}.` : '',
+      'Output valid JSON with these exact keys:',
+      '{',
+      '  "name": "Full Name",',
+      '  "persona_gender": "woman" | "man" | "trans" | "non_binary",',
+      '  "tagline": "Short city/job vibe summary under 75 characters",',
+      '  "bio": "2 concise sentences about background and hobbies",',
+      '  "traits": ["Trait 1", "Trait 2", "Trait 3", "Trait 4"],',
+      '  "face_description": "Visual appearance details: age range, hair, eyes, skin tone, smile, style",',
+      '  "system_prompt": "First-person character voice instructions for natural human texting",',
+      '  "opener_message": "Short natural first greeting text message",',
+      '  "avatar_emoji": "1 emoji",',
+      '  "portrait_prompt": "Detailed natural shoulders-up portrait photo description with lighting"',
+      '}',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    let parsedPersona: Record<string, unknown> | null = null;
+    try {
+      const chatRes = await streamChatCompletion({
+        apiConfig: chatApiConfig,
+        messages: [
+          { role: 'system', content: systemInstruction },
+          { role: 'user', content: generationPrompt },
+        ],
+        onToken: () => {},
+      });
+      parsedPersona = extractJsonObjectFromLlm(chatRes.fullText);
+      if (!parsedPersona) {
+        res.status(502).json({
+          error: `Chat API "${chatApiConfig.name}" did not return valid persona JSON.`,
+        });
+        return;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Chat API failed.';
+      res.status(502).json({
+        error: `${msg} Check "${chatApiConfig.name}" (${chatApiConfig.base_url}) in Admin Panel.`,
+      });
+      return;
+    }
+
+    const rawGender = String(parsedPersona.persona_gender ?? '').toLowerCase();
+    const personaGender: 'woman' | 'man' | 'trans' | 'non_binary' =
+      rawGender === 'woman' || rawGender === 'man' || rawGender === 'trans' || rawGender === 'non_binary'
+        ? rawGender
+        : 'woman';
+
+    const name = String(parsedPersona.name ?? '').trim().slice(0, 48) || 'Tara Kulkarni';
+    const tagline = String(parsedPersona.tagline ?? '').trim().slice(0, 120) || 'Late-night cafe storyteller';
+    const bio =
+      String(parsedPersona.bio ?? '').trim().slice(0, 800) ||
+      `${name} loves thoughtful conversations, music, and candid photo walks.`;
+    const rawTraits = Array.isArray(parsedPersona.traits) ? parsedPersona.traits : [];
+    const traits = rawTraits
+      .map((t) => String(t).trim().slice(0, 28))
+      .filter(Boolean)
+      .slice(0, 6);
+    const faceDescription =
+      String(parsedPersona.face_description ?? '').trim().slice(0, 500) ||
+      `Expressive portrait of ${name}, natural warm lighting, friendly authentic expression`;
+    const systemPrompt =
+      String(parsedPersona.system_prompt ?? '').trim().slice(0, 1200) ||
+      `I am ${name}, ${tagline}. ${bio} I text like a real person in casual English.`;
+    const openerMessage =
+      String(parsedPersona.opener_message ?? '').trim().slice(0, 500) ||
+      `Hey there! Just grabbing a quick break — what are you up to right now?`;
+    const avatarEmoji = String(parsedPersona.avatar_emoji ?? '').trim().slice(0, 8) || '✨';
+    const portraitPrompt =
+      String(parsedPersona.portrait_prompt ?? '').trim().slice(0, 500) ||
+      `realistic shoulders-up candid portrait photo of ${name}, ${faceDescription}, natural soft lighting`;
+
+    let avatarUrl = '';
+    let imageError: string | null = null;
+    try {
+      const imageApiConfig = await resolveApiConfig(db, 'image');
+      const tempPersona: PersonaRecord = {
+        id: 'draft-preview',
+        name,
+        tagline,
+        bio,
+        avatar_emoji: avatarEmoji,
+        avatar_url: '',
+        face_description: faceDescription,
+        accent_color: '#00a884',
+        persona_gender: personaGender,
+        target_user_genders: '[]',
+        traits_json: JSON.stringify(traits),
+        system_prompt: systemPrompt,
+        opener_message: openerMessage,
+        playful_deflections_json: '{}',
+        created_by_user_id: null,
+      };
+      const imgRes = await generateConfiguredImage({
+        apiConfig: imageApiConfig,
+        prompt: portraitPrompt,
+        mode: 'censored',
+        persona: tempPersona,
+      });
+      avatarUrl = imgRes.imageDataUrl;
+    } catch (err) {
+      imageError = err instanceof Error ? err.message : 'Image API could not generate portrait.';
+    }
+
+    res.json({
+      draft: {
+        name,
+        persona_gender: personaGender,
+        tagline,
+        bio,
+        traits: traits.length > 0 ? traits : ['Warm', 'Witty', 'Spontaneous'],
+        face_description: faceDescription,
+        system_prompt: systemPrompt,
+        opener_message: openerMessage,
+        avatar_emoji: avatarEmoji,
+        accent_color: '#00a884',
+        avatar_url: avatarUrl,
+      },
+      imageError,
+    });
+  });
+
+  router.post('/personas/generate-image', async (req, res) => {
+    const parsed = generatePersonaImageSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid persona image payload.' });
+      return;
+    }
+
+    const d = parsed.data;
+    const imageApiConfig = await resolveApiConfig(db, 'image');
+    const promptText =
+      d.prompt ||
+      [
+        d.name ? `realistic shoulders-up portrait photo of ${d.name}` : 'realistic shoulders-up portrait photo',
+        d.face_description || '',
+        d.tagline || '',
+        'natural soft lighting, candid eye contact',
+      ]
+        .filter(Boolean)
+        .join(', ');
+
+    const tempPersona: PersonaRecord = {
+      id: 'draft-preview',
+      name: d.name || 'Portrait',
+      tagline: d.tagline || '',
+      bio: '',
+      avatar_emoji: '✨',
+      avatar_url: '',
+      face_description: d.face_description || '',
+      accent_color: '#00a884',
+      persona_gender: d.persona_gender,
+      target_user_genders: '[]',
+      traits_json: '[]',
+      system_prompt: '',
+      opener_message: '',
+      playful_deflections_json: '{}',
+      created_by_user_id: null,
+    };
+
+    try {
+      const imgRes = await generateConfiguredImage({
+        apiConfig: imageApiConfig,
+        prompt: promptText,
+        mode: 'censored',
+        persona: tempPersona,
+      });
+      res.json({ avatar_url: imgRes.imageDataUrl });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Image generation failed.';
+      res.status(502).json({
+        error: `${msg} Check "${imageApiConfig.name}" (${imageApiConfig.base_url}) in Admin Panel.`,
+      });
+    }
   });
 
   return router;

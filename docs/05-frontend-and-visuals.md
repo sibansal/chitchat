@@ -38,8 +38,9 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - Accessible only to users with `role = 'admin'`.
    - Uses the WhatsApp Dark Mode palette (`#0b141a`, `#111b21`, `#202c33`, `#2a3942`, `#00a884`, `#005c4b`, `#e9edef`, `#8696a0`) across all tabs, cards, tables, forms, inputs, and buttons.
    - Tab 1: **AI API Configs** — create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
-   - Tab 2: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
-   - Tab 3: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
+   - Tab 2: **AI Personas (`AdminPersonasTab.tsx`)** — list existing personalities, delete any personality (with Yes/No confirmation), fill the form using an optional prompt and Random Dice generator (Text Chat API + Image API), regenerate portrait photos, and save new global personalities.
+   - Tab 3: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
+   - Tab 4: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
 8. **Delete Confirmation (`ConfirmDialog.tsx`)**:
    - Uses WhatsApp Dark Mode dialog surfaces (`#202c33`, `#2a3942`, `#e9edef`) and prompts the user with **Yes** or **No** before deleting any API config, custom persona prompt, pinned fact, single message, conversation, or API token.
 
@@ -47,5 +48,5 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
 
 While waiting for a photo, the chat stream shows a compact WhatsApp-style incoming bubble (`ImageLoadingCard`):
 1. Polls `GET /api/chats/image-progress` every `750ms`.
-2. If the backend returns a `previewDataUrl`, shows a compact blurred live preview with a centered emerald circular progress ring (`%`).
-3. If live preview is not supported or not ready, shows a minimal compact WhatsApp bubble (`#202c33`, `#00a884`) with an animated circular progress ring, `Sending photo...`, percentage, and thin progress track, with no exposed prompt.
+2. If the backend returns a `previewDataUrl`, shows a compact blurred live preview with a single centered circular progress ring (`%`) synced to Image API progress.
+3. If live preview is not supported or not ready, shows a minimal compact WhatsApp bubble (`#202c33`, `#00a884`) with a single circular progress ring synced to `GET /api/chats/image-progress`, `Sending photo...`, percentage, and thin progress track, with no exposed prompt.
