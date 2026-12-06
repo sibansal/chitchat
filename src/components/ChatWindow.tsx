@@ -71,6 +71,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [confirmPrivateMode, setConfirmPrivateMode] = useState(false);
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setDpTick] = useState(0);
 
@@ -103,6 +104,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     let active = true;
     idleSentForTurnRef.current = false;
     setLoading(true);
+    setWarning(null);
     setError(null);
     chatsApi
       .get(chatId)
@@ -126,7 +128,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, streamingText, isSendingPhoto]);
+  }, [messages, streamingText, isSendingPhoto, warning]);
 
   // Auto self-reply if this chat stays open for >30 seconds idle.
   useEffect(() => {
@@ -224,17 +226,29 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   async function handlePhotoRequest(requestText: string) {
     if (!chat || isSendingPhoto) return;
     idleSentForTurnRef.current = false;
+    setWarning(null);
     setError(null);
     setIsSendingPhoto(true);
     try {
       const res = await chatsApi.generateImage(chat.id, requestText);
-      setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
-      onChatUpdated({ id: chat.id, last_message: res.assistantMessage.content });
-      if (!res.blocked && res.assistantMessage.image_data_url && persona) {
-        await saveFirstPersonaDpIfMissing(userId, persona.id, res.assistantMessage.image_data_url);
+      if (res.blocked && res.suppressReply) {
+        setWarning(
+          res.warning ??
+            'Warning: This personality is under 18. Adult, sexual, explicit, or private-mode topics are not allowed.'
+        );
+        return;
       }
-      if (!res.blocked && res.creditsUsed !== undefined) {
-        onQuotaUpdated(-1, res.creditsUsed);
+      if (res.userMessage && res.assistantMessage) {
+        const userMsg = res.userMessage;
+        const assistantMsg = res.assistantMessage;
+        setMessages((prev) => [...prev, userMsg, assistantMsg]);
+        onChatUpdated({ id: chat.id, last_message: assistantMsg.content });
+        if (!res.blocked && assistantMsg.image_data_url && persona) {
+          await saveFirstPersonaDpIfMissing(userId, persona.id, assistantMsg.image_data_url);
+        }
+        if (!res.blocked && res.creditsUsed !== undefined) {
+          onQuotaUpdated(-1, res.creditsUsed);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send photo right now.');
@@ -249,6 +263,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (!trimmed || !chat || streamingText !== null || isSendingPhoto) return;
 
     setInput('');
+    setWarning(null);
     setError(null);
     idleSentForTurnRef.current = false;
 
@@ -286,6 +301,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       onDelta(delta) {
         accumulated += delta;
         setStreamingText(accumulated);
+      },
+      onWarning(warnMsg) {
+        setStreamingText(null);
+        setIsSendingPhoto(false);
+        setMessages((prev) => prev.filter((m) => m.id !== tempUserMsg.id));
+        setWarning(warnMsg);
       },
       onDone(doneData) {
         setStreamingText(null);
@@ -604,6 +625,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         {isSendingPhoto && (
           <div className="flex justify-start pt-1.5">
             <ImageLoadingCard />
+          </div>
+        )}
+
+        {warning && (
+          <div className="flex justify-center">
+            <div className="max-w-md px-3.5 py-2 rounded-lg bg-amber-950/90 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2 shadow-xs">
+              <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>{warning}</span>
+            </div>
           </div>
         )}
 

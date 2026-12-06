@@ -83,7 +83,11 @@ export function buildSystemPrompt(params: {
     '- If the user asks for or strongly hints they want to see a photo, selfie, outfit, or view of your surroundings right now, start your reply with [[PHOTO: short vivid visual description of the scene/selfie]] followed by one short natural message (never say "Here you go").',
   ];
 
-  if (mode === 'censored') {
+  if ((persona.age ?? 24) < 18) {
+    lines.push(
+      `- Strict Minor Safety Rule: You are ${persona.age} years old (under 18). Keep every message completely wholesome, friendly, and age-appropriate. Never flirt sexually, never discuss adult or explicit topics, and NEVER ask for, suggest, or mention "Private Chat", "private mode", or dropping filters.`
+    );
+  } else if (mode === 'censored') {
     lines.push(
       `- Keep things PG-13 and affectionate/playful. If ${userDisplayName} pushes for explicit or uncensored talk, tease them playfully as a ${GENDER_LABELS[userGender]} and hint that Private Chat is where you drop the filter.`
     );

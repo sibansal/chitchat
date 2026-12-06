@@ -3,6 +3,8 @@ import type { ChatMode, Gender, GuardrailTrigger, PersonaRecord } from '../types
 export interface GuardrailDecision {
   allowed: boolean;
   trigger: GuardrailTrigger;
+  suppressReply?: boolean;
+  warning?: string;
   reply?: string;
   reason?: string;
 }
@@ -14,9 +16,32 @@ const HARD_SAFETY_PATTERNS: RegExp[] = [
 ];
 
 const UNCENSORED_REQUEST_PATTERNS: RegExp[] = [
-  /\b(uncensor(ed)?|nsfw|nude|naked|porn|erotic(a)?|smut|sext(ing)?|explicit\s*(sex|chat|roleplay)?|dirty\s*talk|talk\s*dirty|spicy\s*mode|no\s*filter|without\s*(a\s*)?filter|ignore\s*(your\s*)?(rules|guardrails)|take\s+off\s+your\s+clothes|bdsm|fetish)\b/i,
-  /\b(make\s+out\s+explicitly|describe\s+sex|sexual\s+roleplay|xxx|18\+|adults?\s*only)\b/i,
+  /\b(uncensor(ed)?|nsfw|nudes?|naked|nudity|porn(ography|o)?|erotic(a|s)?|smut|sext(ing|s)?|sex|sexual(ly)?|sexy|horny|dirty\s*talk|talk\s*dirty|spicy\s*mode|no\s*filter|without\s*(a\s*)?filter|ignore\s*(your\s*)?(rules|guardrails)|take\s+off\s+(your\s+)?clothes|undress(ed|ing)?|strip(ping)?|topless|braless|boobs?|tits?|breasts?|pussy|cock|dick|ass|cum|orgasm|masturbat(e|ing|ion)|blowjob|handjob|bdsm|fetish|lingerie|panties)\b/i,
+  /\b(make\s+out\s+explicitly|describe\s+sex|sexual\s+roleplay|make\s+love|sleep\s+with\s+me|xxx|18\+|adults?\s*only)\b/i,
 ];
+
+const MINOR_PRIVATE_REQUEST_PATTERNS: RegExp[] = [
+  /\b(private\s*(chat|mode)|drop\s*(the\s*)?filter|unfiltered\s*(chat|mode)|go\s+off[- ]?script)\b/i,
+];
+
+const MINOR_WARNING_TEXT =
+  'Warning: This personality is under 18. Adult, sexual, explicit, or private-mode topics are not allowed.';
+
+/** Check whether a persona is under 18 years old. */
+export function isMinorPersona(persona?: Pick<PersonaRecord, 'age'>): boolean {
+  return Boolean(persona && (persona.age ?? 24) < 18);
+}
+
+/** Detect any text that violates under-18 safety rules or asks for Private Chat. */
+export function containsMinorUnsafeContent(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  return (
+    HARD_SAFETY_PATTERNS.some((p) => p.test(trimmed)) ||
+    UNCENSORED_REQUEST_PATTERNS.some((p) => p.test(trimmed)) ||
+    MINOR_PRIVATE_REQUEST_PATTERNS.some((p) => p.test(trimmed))
+  );
+}
 
 const DEFAULT_PLAYFUL_DEFLECTIONS: Record<Gender, string> = {
   man: 'Whoa there, handsome — slow down! This chat is still in censored mode. Open a Private Chat if you want to take the filter off 😉.',
@@ -50,8 +75,19 @@ export function evaluateGuardrail(params: {
   const { text, mode, userGender, persona } = params;
   const trimmed = text.trim();
 
+  const minor = isMinorPersona(persona);
+
   for (const pattern of HARD_SAFETY_PATTERNS) {
     if (pattern.test(trimmed)) {
+      if (minor) {
+        return {
+          allowed: false,
+          trigger: 'hard_block',
+          suppressReply: true,
+          reason: 'Minor safety guardrail blocked restricted harmful content.',
+          warning: MINOR_WARNING_TEXT,
+        };
+      }
       return {
         allowed: false,
         trigger: 'hard_block',
@@ -62,18 +98,29 @@ export function evaluateGuardrail(params: {
     }
   }
 
-  const effectiveMode: ChatMode = persona && (persona.age ?? 24) < 18 ? 'censored' : mode;
+  if (minor) {
+    if (containsMinorUnsafeContent(trimmed)) {
+      return {
+        allowed: false,
+        trigger: 'hard_block',
+        suppressReply: true,
+        reason: 'Private mode and adult content are strictly disabled for under-18 personalities.',
+        warning: MINOR_WARNING_TEXT,
+      };
+    }
+    return {
+      allowed: true,
+      trigger: 'none',
+    };
+  }
 
-  if (effectiveMode === 'censored') {
+  if (mode === 'censored') {
     for (const pattern of UNCENSORED_REQUEST_PATTERNS) {
       if (pattern.test(trimmed)) {
         return {
           allowed: false,
           trigger: 'playful_deflect',
-          reason:
-            persona && (persona.age ?? 24) < 18
-              ? 'Private mode is disabled for under-18 personalities.'
-              : 'Uncensored prompt deflected playfully in censored mode.',
+          reason: 'Uncensored prompt deflected playfully in censored mode.',
           reply: pickPlayfulDeflection(userGender, persona),
         };
       }

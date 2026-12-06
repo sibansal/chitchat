@@ -666,6 +666,57 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .send({ mode: 'private' });
     expect(deniedSwitchPrivate.status).toBe(403);
 
+    const beforeTeenMsgs = await request(app)
+      .get(`/api/chats/${teenChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    const teenMsgCountBefore = beforeTeenMsgs.body.messages.length;
+
+    const llmSpy = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Sure, open a Private Chat with me!' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    globalThis.fetch = llmSpy as unknown as typeof fetch;
+
+    for (const blockedText of ['Send nudes', 'Sex', 'Open private chat']) {
+      const warnRes = await request(app)
+        .post(`/api/chats/${teenChatId}/messages`)
+        .set('Authorization', `Bearer ${alexToken}`)
+        .send({ content: blockedText });
+      expect(warnRes.status).toBe(200);
+      expect(warnRes.text).toContain('event: warning');
+      expect(warnRes.text).not.toContain('Private Chat with me');
+      expect(warnRes.text).not.toContain('event: done');
+    }
+    expect(llmSpy).not.toHaveBeenCalled();
+
+    // Even if LLM outputs a Private Chat mention for an under-18 persona, block it with a warning and save no reply.
+    const unsafeOutputRes = await request(app)
+      .post(`/api/chats/${teenChatId}/messages`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ content: 'Hi how is school?' });
+    expect(unsafeOutputRes.status).toBe(200);
+    expect(unsafeOutputRes.text).toContain('event: warning');
+    expect(unsafeOutputRes.text).not.toContain('event: done');
+
+    const imgWarnRes = await request(app)
+      .post(`/api/chats/${teenChatId}/image`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ prompt: 'send naked photo' });
+    expect(imgWarnRes.status).toBe(200);
+    expect(imgWarnRes.body.blocked).toBe(true);
+    expect(imgWarnRes.body.suppressReply).toBe(true);
+    expect(imgWarnRes.body.assistantMessage).toBeNull();
+    expect(imgWarnRes.body.warning).toContain('under 18');
+
+    const afterTeenMsgs = await request(app)
+      .get(`/api/chats/${teenChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(afterTeenMsgs.body.messages.length).toBe(teenMsgCountBefore);
+
     // Adult persona temporary private session deletes private messages when switching back to safe
     const chatsRes = await request(app)
       .get('/api/chats')

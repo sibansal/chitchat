@@ -192,9 +192,11 @@ export const chatsApi = {
   generateImage(chatId: string, prompt: string) {
     return apiFetch<{
       blocked: boolean;
+      suppressReply?: boolean;
       trigger?: GuardrailTrigger;
-      userMessage: ChatMessage;
-      assistantMessage: ChatMessage;
+      warning?: string;
+      userMessage: ChatMessage | null;
+      assistantMessage: ChatMessage | null;
       creditsUsed?: number;
       creditsQuota?: number;
     }>(`/api/chats/${chatId}/image`, {
@@ -219,6 +221,7 @@ export const chatsApi = {
       onStart?: (data: { userMessageId: string; assistantMessageId: string }) => void;
       onGeneratingImage?: (data: { prompt: string }) => void;
       onDelta: (delta: string) => void;
+      onWarning?: (warning: string) => void;
       onDone: (data: {
         guardrailTriggered: GuardrailTrigger;
         assistantMessage: ChatMessage;
@@ -281,6 +284,11 @@ export const chatsApi = {
           handlers.onGeneratingImage?.(parsed);
         } else if (eventName === 'delta') {
           handlers.onDelta(parsed.content ?? '');
+        } else if (eventName === 'warning') {
+          handlers.onWarning?.(
+            parsed.warning ??
+              'Warning: This personality is under 18. Adult, sexual, explicit, or private-mode topics are not allowed.'
+          );
         } else if (eventName === 'done') {
           handlers.onDone(parsed);
         } else if (eventName === 'error') {

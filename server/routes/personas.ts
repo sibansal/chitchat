@@ -113,13 +113,22 @@ export function createPersonasRouter(db: DbClient): Router {
       d.opener_message ||
       `Hey! Just wrapped up my day and thought I would say hi. How is everything going with you?`;
 
-    const deflections = {
-      man: `Easy there, handsome! We are still in safe chat — open a Private Chat with me if you want to drop the filter.`,
-      woman: `Whoa, bold move, gorgeous! Let us keep this chat safe, or open a Private Chat if you want the unfiltered me.`,
-      trans: `Haha, smooth! Keep this thread safe for now, or start a Private Chat if you want the filter off.`,
-      non_binary: `Ooh, spicy energy! Let us keep this thread safe, or open a Private Chat for uncensored mode.`,
-      prefer_not_to_say: `Whoa there! This chat is in safe mode — open a Private Chat if you want to take the filter off.`,
-    };
+    const deflections =
+      d.age < 18
+        ? {
+            man: 'Let us keep this conversation safe and friendly.',
+            woman: 'Let us keep this conversation safe and friendly.',
+            trans: 'Let us keep this conversation safe and friendly.',
+            non_binary: 'Let us keep this conversation safe and friendly.',
+            prefer_not_to_say: 'Let us keep this conversation safe and friendly.',
+          }
+        : {
+            man: `Easy there, handsome! We are still in safe chat — open a Private Chat with me if you want to drop the filter.`,
+            woman: `Whoa, bold move, gorgeous! Let us keep this chat safe, or open a Private Chat if you want the unfiltered me.`,
+            trans: `Haha, smooth! Keep this thread safe for now, or start a Private Chat if you want the filter off.`,
+            non_binary: `Ooh, spicy energy! Let us keep this thread safe, or open a Private Chat for uncensored mode.`,
+            prefer_not_to_say: `Whoa there! This chat is in safe mode — open a Private Chat if you want to take the filter off.`,
+          };
 
     const targetGenders =
       d.persona_gender === 'woman'

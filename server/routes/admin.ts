@@ -168,7 +168,16 @@ function makePersonaSlug(name: string): string {
   return `${base || 'persona'}-${randomUUID().slice(0, 8)}`;
 }
 
-function buildPersonaDeflections() {
+function buildPersonaDeflections(age = 25) {
+  if (age < 18) {
+    return {
+      man: 'Let us keep this conversation safe and friendly.',
+      woman: 'Let us keep this conversation safe and friendly.',
+      trans: 'Let us keep this conversation safe and friendly.',
+      non_binary: 'Let us keep this conversation safe and friendly.',
+      prefer_not_to_say: 'Let us keep this conversation safe and friendly.',
+    };
+  }
   return {
     man: `Easy there, handsome! We are still in safe chat — open a Private Chat with me if you want to drop the filter.`,
     woman: `Whoa, bold move, gorgeous! Let us keep this chat safe, or open a Private Chat if you want the unfiltered me.`,
@@ -746,7 +755,7 @@ export function createAdminRouter(db: DbClient): Router {
         JSON.stringify(traits),
         systemPrompt,
         opener,
-        JSON.stringify(buildPersonaDeflections()),
+        JSON.stringify(buildPersonaDeflections(d.age)),
       ]
     );
 

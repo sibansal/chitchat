@@ -10,7 +10,11 @@ import {
 } from '../db/queries.js';
 import { createAuthMiddleware, type AuthenticatedRequest } from '../middleware/auth.js';
 import { fetchImageGenerationProgress, generateConfiguredImage } from '../services/drawthings.js';
-import { evaluateGuardrail } from '../services/guardrails.js';
+import {
+  containsMinorUnsafeContent,
+  evaluateGuardrail,
+  isMinorPersona,
+} from '../services/guardrails.js';
 import { detectPhotoIntent, extractLlmPhotoTag } from '../services/intent.js';
 import { streamChatCompletion } from '../services/lmstudio.js';
 import { buildOlderTurnsRecap, rememberFactsFromMessage } from '../services/memory.js';
@@ -102,6 +106,9 @@ async function generateContextualPhotoAndCaption(params: {
   });
 
   let caption = captionOverride?.trim() ?? '';
+  if (isMinorPersona(persona) && caption && containsMinorUnsafeContent(caption)) {
+    caption = '';
+  }
   if (!caption) {
     try {
       const chatApiConfig = await resolveApiConfig(db, 'chat');
@@ -130,7 +137,11 @@ async function generateContextualPhotoAndCaption(params: {
         onToken: () => {},
       });
       const cleaned = captionResult.fullText.trim().replace(/^["']|["']$/g, '').trim();
-      if (cleaned && !/^here you go[.!]*$/i.test(cleaned)) {
+      if (
+        cleaned &&
+        !/^here you go[.!]*$/i.test(cleaned) &&
+        !(isMinorPersona(persona) && containsMinorUnsafeContent(cleaned))
+      ) {
         caption = cleaned;
       }
       if (captionResult.promptTokens > 0 || captionResult.completionTokens > 0) {
@@ -481,15 +492,8 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
-    const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
-    const userMsgId = randomUUID();
-    const userCreatedAt = new Date().toISOString();
-
-    await db.execute(
-      `INSERT INTO messages (id, chat_id, role, content, guardrail_triggered, is_private, created_at)
-       VALUES ($1, $2, 'user', $3, 'none', $4, $5)`,
-      [userMsgId, chat.id, parsed.data.content, isPrivateTurn, userCreatedAt]
-    );
+    const minorChat = isMinorPersona(persona);
+    const isPrivateTurn = chat.mode === 'private' && !minorChat ? 1 : 0;
 
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -501,6 +505,26 @@ export function createChatsRouter(db: DbClient): Router {
       userGender: user.gender,
       persona,
     });
+
+    if (!decision.allowed && decision.suppressReply) {
+      writeSseEvent(res, 'warning', {
+        warning:
+          decision.warning ??
+          'Warning: This personality is under 18. Adult, sexual, explicit, or private-mode topics are not allowed.',
+        trigger: decision.trigger,
+      });
+      res.end();
+      return;
+    }
+
+    const userMsgId = randomUUID();
+    const userCreatedAt = new Date().toISOString();
+
+    await db.execute(
+      `INSERT INTO messages (id, chat_id, role, content, guardrail_triggered, is_private, created_at)
+       VALUES ($1, $2, 'user', $3, 'none', $4, $5)`,
+      [userMsgId, chat.id, parsed.data.content, isPrivateTurn, userCreatedAt]
+    );
 
     if (!decision.allowed && decision.reply) {
       const assistantMsgId = randomUUID();
@@ -639,6 +663,7 @@ export function createChatsRouter(db: DbClient): Router {
         apiConfig,
         messages: llmMessages,
         onToken: (delta) => {
+          if (minorChat) return;
           if (streamDecided) {
             writeSseEvent(res, 'delta', { content: delta });
             return;
@@ -655,7 +680,38 @@ export function createChatsRouter(db: DbClient): Router {
         signal: abortController.signal,
       });
 
+      if (minorChat && containsMinorUnsafeContent(result.fullText)) {
+        await db.execute('DELETE FROM messages WHERE id = $1', [userMsgId]);
+        writeSseEvent(res, 'warning', {
+          warning:
+            'Warning: This personality is under 18. Replies asking for Private Chat or adult topics are blocked.',
+          trigger: 'hard_block',
+        });
+        res.end();
+        return;
+      }
+
       const llmPhoto = extractLlmPhotoTag(result.fullText);
+      if (llmPhoto.hasPhoto && minorChat) {
+        const photoCheck = evaluateGuardrail({
+          text: llmPhoto.imagePrompt,
+          mode: chat.mode,
+          userGender: user.gender,
+          persona,
+        });
+        if (!photoCheck.allowed) {
+          await db.execute('DELETE FROM messages WHERE id = $1', [userMsgId]);
+          writeSseEvent(res, 'warning', {
+            warning:
+              photoCheck.warning ??
+              'Warning: This personality is under 18. Adult, sexual, explicit, or private-mode topics are not allowed.',
+            trigger: 'hard_block',
+          });
+          res.end();
+          return;
+        }
+      }
+
       if (llmPhoto.hasPhoto && hasImageQuota(user)) {
         writeSseEvent(res, 'generating_image', { prompt: llmPhoto.imagePrompt });
         const photoRes = await generateContextualPhotoAndCaption({
@@ -721,7 +777,7 @@ export function createChatsRouter(db: DbClient): Router {
       }
 
       const finalContent = llmPhoto.cleanedText || result.fullText || '...';
-      if (!streamDecided && leadingBuffer) {
+      if (minorChat || (!streamDecided && leadingBuffer)) {
         writeSseEvent(res, 'delta', { content: finalContent });
       }
 
@@ -804,16 +860,10 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
-    const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
+    const isPrivateTurn = chat.mode === 'private' && !isMinorPersona(persona) ? 1 : 0;
     const now = new Date().toISOString();
     const userMsgId = randomUUID();
     const userText = parsed.data.prompt.trim();
-
-    await db.execute(
-      `INSERT INTO messages (id, chat_id, role, content, image_prompt, guardrail_triggered, is_private, created_at)
-       VALUES ($1, $2, 'user', $3, $4, 'none', $5, $6)`,
-      [userMsgId, chat.id, userText, userText, isPrivateTurn, now]
-    );
 
     const decision = evaluateGuardrail({
       text: parsed.data.prompt,
@@ -821,6 +871,26 @@ export function createChatsRouter(db: DbClient): Router {
       userGender: user.gender,
       persona,
     });
+
+    if (!decision.allowed && decision.suppressReply) {
+      res.json({
+        blocked: true,
+        suppressReply: true,
+        trigger: decision.trigger,
+        warning:
+          decision.warning ??
+          'Warning: This personality is under 18. Adult, sexual, explicit, or private-mode topics are not allowed.',
+        userMessage: null,
+        assistantMessage: null,
+      });
+      return;
+    }
+
+    await db.execute(
+      `INSERT INTO messages (id, chat_id, role, content, image_prompt, guardrail_triggered, is_private, created_at)
+       VALUES ($1, $2, 'user', $3, $4, 'none', $5, $6)`,
+      [userMsgId, chat.id, userText, userText, isPrivateTurn, now]
+    );
 
     if (!decision.allowed && decision.reply) {
       const assistantMsgId = randomUUID();
@@ -984,8 +1054,8 @@ export function createChatsRouter(db: DbClient): Router {
       });
 
       const content = extractLlmPhotoTag(result.fullText).cleanedText || result.fullText.trim();
-      if (!content) {
-        res.json({ skipped: true, reason: 'empty' });
+      if (!content || (isMinorPersona(persona) && containsMinorUnsafeContent(content))) {
+        res.json({ skipped: true, reason: content ? 'guardrail' : 'empty' });
         return;
       }
 
