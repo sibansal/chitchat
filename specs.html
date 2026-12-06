@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en" data-theme="apple_liquid">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Technical Specifications &amp; System Architecture — Chitchat</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <div class="brand">
+          <a href="./index.html" class="btn" aria-label="Back to overview">← Overview</a>
+          <div>
+            <div class="brand-title">Technical Specifications</div>
+            <div class="brand-sub nav-hide-sm">
+              System Architecture, Request Pipelines &amp; Security Design
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav-links" aria-label="Specifications navigation">
+          <button type="button" id="themeToggle" class="btn">Theme: Liquid Glass</button>
+          <a
+            href="https://github.com/sibansal/chitchat"
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-primary"
+          >
+            GitHub Repo ↗
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- Architecture Overview -->
+      <section class="card">
+        <div class="spec-eyebrow">1. System Architecture</div>
+        <h2 style="margin: 0 0 8px; font-size: 22px;">Three-Tier Containerized Topology</h2>
+        <p style="margin: 0 0 18px; font-size: 13.5px; color: var(--text-secondary);">
+          Docker Compose runs a multi-stage Node 24 API/static server backed by PostgreSQL 17 and
+          external Chat and Image inference backends over HTTP SSE or gRPC streams.
+        </p>
+
+        <div class="cards-3">
+          <div class="schema-item">
+            <div class="spec-eyebrow" style="margin-bottom: 6px;">Client Layer</div>
+            <h3>React 19 + TypeScript + Vite 7</h3>
+            <ul class="spec-list">
+              <li>SSE streaming consumer &amp; 450ms image progress polling</li>
+              <li><code>html[data-theme]</code> CSS token system (WhatsApp Dark / Liquid Glass)</li>
+              <li>Per-user <code>localStorage</code> persona avatar cache &amp; zoom lightbox</li>
+              <li>30-second open-chat inactivity ping dispatcher</li>
+            </ul>
+          </div>
+
+          <div class="schema-item">
+            <div class="spec-eyebrow" style="margin-bottom: 6px;">Orchestration Layer</div>
+            <h3>Express 5 + Zod + gRPC + FlatBuffers</h3>
+            <ul class="spec-list">
+              <li>JWT session auth + salted SHA-256 <code>cc_</code> personal API tokens</li>
+              <li>Two-tier safety engine + zero-reply under-18 warning gate</li>
+              <li>UTF-16 surrogate-safe truncation &amp; JSON string sanitization</li>
+              <li>Structured logger (<code>debug</code>, <code>info</code>, <code>warn</code>, <code>error</code>)</li>
+            </ul>
+          </div>
+
+          <div class="schema-item">
+            <div class="spec-eyebrow" style="margin-bottom: 6px;">Data &amp; Inference Backends</div>
+            <h3>PostgreSQL 17 + Chat &amp; Image AI</h3>
+            <ul class="spec-list">
+              <li>Chat: LM Studio native &amp; OpenAI-compatible SSE endpoints</li>
+              <li>Image HTTP: Draw Things <code>/sdapi/v1/txt2img</code> &amp; generic REST</li>
+              <li>Image gRPC: Draw Things <code>ImageGenerationService</code> + <code>fpzip</code> WASM</li>
+              <li>Hot-swappable multi-provider registry in <code>ai_api_configs</code></li>
+            </ul>
+          </div>
+        </div>
+
+        <pre class="arch-diagram">+------------------------+   HTTPS / SSE   +-----------------------------------+
+|  React 19 + Vite SPA   | &lt;-------------&gt; |         Express 5 Server          |
+|  - Chat &amp; Photo UI     |                 |  - Auth (JWT / SHA-256 cc_ keys)  |
+|  - Dual Theme Engine   |                 |  - Guardrails &amp; Minor Gate        |
+|  - Admin Control Panel |                 |  - Intent Router &amp; Memory Recap   |
++------------------------+                 +----+--------------+-------------+--+
+                                                |              |             |
+                   +----------------------------+              |             +----------------------+
+                   v                                           v                                    v
+        +---------------------+                    +-----------------------+            +-----------------------+
+        |   PostgreSQL 17     |                    |   Chat Providers      |            |   Image Providers     |
+        |  9 Core Tables      |                    |  - LM Studio          |            |  - Draw Things gRPC   |
+        |  Token Metering     |                    |  - Generic OpenAI SSE |            |  - Draw Things HTTP   |
+        +---------------------+                    +-----------------------+            |  - Generic REST/gRPC  |
+                                                                                        +-----------------------+</pre>
+      </section>
+
+      <!-- Pipelines -->
+      <section class="cards-2">
+        <article class="card">
+          <div class="spec-eyebrow">2. Chat, Memory &amp; Photo Routing Pipeline</div>
+          <ol class="spec-list">
+            <li>
+              <strong>Pre-Write Guardrail Evaluation:</strong> Inspects prompts against Tier 1 rules
+              and under-18 restrictions before persisting blocked minor inputs.
+            </li>
+            <li>
+              <strong>Fact Extraction &amp; Surrogate-Safe Recap:</strong> Extracts structured user
+              facts into <code>chat_contexts</code> and summarizes turns beyond the 24-turn window
+              via <code>truncateSafe</code> so sliced emojis never break downstream PHP/JSON
+              parsers.
+            </li>
+            <li>
+              <strong>Prompt Normalization &amp; Sanitization:</strong> Merges consecutive same-role
+              turns for strict <code>system → user → assistant</code> alternation and cleanses all
+              outbound strings with <code>sanitizeJsonValue</code> before
+              <code>JSON.stringify</code>.
+            </li>
+            <li>
+              <strong>Intent &amp; Tag Switching:</strong> <code>detectPhotoIntent</code> or buffered
+              leading <code>[[PHOTO: ...]]</code> tags transition automatically into contextual image
+              generation with real-time progress events.
+            </li>
+            <li>
+              <strong>Context Isolation &amp; Captions:</strong> Manual camera requests
+              (<code>POST /api/chats/:id/image</code>) omit recent chat context; AI-detected photos
+              include bound scenario and turns, followed by one-line prompt-free captions via
+              <code>formatImageReplyOneLiner</code>.
+            </li>
+          </ol>
+        </article>
+
+        <article class="card">
+          <div class="spec-eyebrow">3. Draw Things gRPC &amp; Tensor Decoding</div>
+          <ul class="spec-list">
+            <li>
+              <strong>Echo Checkpoint Resolution:</strong> Queries the remote Draw Things gRPC server
+              via <code>Echo</code> to validate optional Shared Secret auth and match partial model
+              names (such as <code>epic_photon</code>) to exact <code>.ckpt</code> files.
+            </li>
+            <li>
+              <strong>FlatBuffers Binary Configuration:</strong> Serializes model name, width,
+              height, inference steps, guidance scale, sampler parameters, and random seed into native
+              Draw Things FlatBuffer payloads.
+            </li>
+            <li>
+              <strong>Live Step Telemetry &amp; Previews:</strong> Tracks
+              <code>ImageGenerationSignpostProto</code> sampling progress and decodes intermediate
+              latent frames compressed with <code>fpzip</code> WASM and Float16 pixel buffers into PNG
+              data URLs.
+            </li>
+            <li>
+              <strong>Identity &amp; Aesthetic Controls:</strong> Supports per-config
+              <code>include_persona</code>, <code>keep_face_same</code> (with optional portrait
+              reference), phi <code>1.618</code> framing cues, and separate Safe/Private negative
+              prompts.
+            </li>
+          </ul>
+        </article>
+      </section>
+
+      <!-- Security & Schema -->
+      <section class="cards-2">
+        <article class="card">
+          <div class="spec-eyebrow">4. Safety, Privacy &amp; Observability</div>
+          <ul class="spec-list">
+            <li>
+              <strong>Under-18 Warning-Only Protection:</strong> Disables <code>private</code> mode
+              on creation/toggle, replaces playful deflections with zero-reply SSE/JSON warnings, and
+              filters both system prompts and buffered LLM replies so under-18 personas never invite
+              or mention Private Chat.
+            </li>
+            <li>
+              <strong>Ephemeral Private Sessions:</strong> Records tagged
+              <code>is_private = 1</code> are deleted on mode switch back to Safe, browser unload
+              (<code>keepalive</code> beacon), logout, or next login.
+            </li>
+            <li>
+              <strong>Credential &amp; Log Redaction:</strong> Passwords use salted
+              <code>scrypt</code> hashes, personal API keys store SHA-256 digests, custom API
+              headers deduplicate case-insensitively, and <code>sanitizeLogMeta</code> strips keys,
+              tokens, and oversized Base64 image strings while <code>DEBUG</code> logs full crafted
+              Chat/Image prompts.
+            </li>
+            <li>
+              <strong>Customizable Appearance &amp; Branding:</strong> Admin settings control app-open
+              default theme, name, tagline, logo, and favicon; users override theme per account.
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="spec-eyebrow">5. PostgreSQL 17 Data Model</div>
+          <div class="schema-grid">
+            <div class="schema-item">
+              <div class="schema-name">users</div>
+              <div class="schema-desc">Accounts, locked gender, quotas, <code>preferred_theme</code></div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">api_tokens</div>
+              <div class="schema-desc">SHA-256 personal <code>cc_</code> access tokens</div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">ai_settings</div>
+              <div class="schema-desc">Global quotas, <code>default_theme</code>, app branding</div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">ai_api_configs</div>
+              <div class="schema-desc">Active &amp; saved Chat / Image provider entries</div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">personalities</div>
+              <div class="schema-desc">Seeded &amp; custom personas with age and voice prompts</div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">chats</div>
+              <div class="schema-desc">User/persona threads with safe/private mode state</div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">chat_contexts</div>
+              <div class="schema-desc">Bound scenario, pinned facts JSON, reference notes</div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">messages</div>
+              <div class="schema-desc">Chat turns, generated image URLs, <code>is_private</code>, tokens</div>
+            </div>
+            <div class="schema-item">
+              <div class="schema-name">token_usage_logs</div>
+              <div class="schema-desc">Per-request metering for chat tokens and image credits</div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- CTA -->
+      <section class="card cta-strip">
+        <div>
+          <div class="spec-eyebrow" style="margin-bottom: 4px;">Verification &amp; Source</div>
+          <p style="margin: 0; font-size: 13px; color: var(--text-secondary);">
+            Verified with TypeScript strict checks, Vite production builds, and Vitest + Supertest +
+            pg-mem integration tests covering guardrails, themes, branding, and UTF-16 JSON payloads.
+          </p>
+        </div>
+        <div class="nav-links">
+          <a href="./index.html" class="btn">← App Showcase</a>
+          <a
+            href="https://github.com/sibansal/chitchat"
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-primary"
+          >
+            github.com/sibansal/chitchat ↗
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>Chitchat — Technical Specifications &amp; System Architecture</div>
+        <div class="footer-links">
+          <a href="./index.html">Landing Page</a>
+          <a href="https://github.com/sibansal/chitchat" target="_blank" rel="noreferrer">
+            GitHub Repository
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const toggleBtn = document.getElementById('themeToggle');
+      function syncThemeLabel() {
+        const current = document.documentElement.dataset.theme === 'whatsapp' ? 'whatsapp' : 'apple_liquid';
+        toggleBtn.textContent = current === 'whatsapp' ? 'Theme: WhatsApp Dark' : 'Theme: Liquid Glass';
+      }
+      toggleBtn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'whatsapp' ? 'apple_liquid' : 'whatsapp';
+        document.documentElement.dataset.theme = next;
+        syncThemeLabel();
+      });
+      syncThemeLabel();
+    </script>
+  </body>
+</html>

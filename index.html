@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en" data-theme="apple_liquid">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chitchat — Conversational AI &amp; Contextual Image Companion</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a href="./index.html" class="brand">
+          <div class="brand-mark" aria-hidden="true">✦</div>
+          <div>
+            <div class="brand-title">Chitchat</div>
+            <div class="brand-sub nav-hide-sm">Conversational AI &amp; Contextual Photos</div>
+          </div>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary navigation">
+          <button type="button" id="themeToggle" class="btn" title="Switch theme">
+            Theme: Liquid Glass
+          </button>
+          <a href="./specs.html" class="btn">Technical Specs</a>
+          <a
+            href="https://github.com/sibansal/chitchat"
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-primary"
+          >
+            GitHub Repo ↗
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="hero-pill">Real-Time SSE Chat + Draw Things gRPC Live Previews</div>
+        <h1>Persona-driven AI chat with contextual photo generation and dual themes</h1>
+        <p>
+          Full-stack TypeScript companion platform pairing natural text streaming, cross-turn memory,
+          under-18 warning guardrails, temporary private sessions, and real-time gRPC latent image
+          previews across WhatsApp Dark and Apple HIG Liquid Glass interfaces.
+        </p>
+        <div class="hero-actions">
+          <a href="./specs.html" class="btn btn-primary btn-lg">Technical Specs &amp; Architecture</a>
+          <a
+            href="https://github.com/sibansal/chitchat"
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-lg"
+          >
+            View Source on GitHub ↗
+          </a>
+        </div>
+      </section>
+
+      <!-- Desktop & Mobile Live Screenshots -->
+      <section>
+        <div class="section-head">
+          <div>
+            <h2>Live Interface Showcase</h2>
+            <p>
+              Captured from a simulated 10+ message conversation with auto-routed gRPC photos and
+              single-line captions in both themes.
+            </p>
+          </div>
+          <a href="./specs.html" class="accent-link">Read Technical Specs →</a>
+        </div>
+
+        <div class="desktop-grid">
+          <figure
+            class="window-card"
+            onclick="openLightbox('./screenshots/chat-whatsapp.png', 'Desktop — WhatsApp Dark')"
+          >
+            <div class="window-bar">
+              <div class="traffic-lights">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-amber"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="window-label">Desktop • WhatsApp Dark</span>
+            </div>
+            <img
+              src="./screenshots/chat-whatsapp.png"
+              alt="Desktop chat session in WhatsApp Dark theme showing contextual generated photo and text turns"
+              loading="lazy"
+            />
+          </figure>
+
+          <figure
+            class="window-card"
+            onclick="openLightbox('./screenshots/chat-liquid-glass.png', 'Desktop — Liquid Glass (Apple HIG)')"
+          >
+            <div class="window-bar">
+              <div class="traffic-lights">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-amber"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="window-label">Desktop • Liquid Glass (Apple HIG)</span>
+            </div>
+            <img
+              src="./screenshots/chat-liquid-glass.png"
+              alt="Desktop chat session in Apple HIG Liquid Glass theme with frosted translucent chrome"
+              loading="lazy"
+            />
+          </figure>
+        </div>
+
+        <div class="mobile-grid">
+          <figure class="phone-card">
+            <div
+              class="phone-bezel"
+              onclick="openLightbox('./screenshots/mobile-chat-whatsapp.png', 'Mobile — WhatsApp Dark')"
+            >
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-screen">
+                <img
+                  src="./screenshots/mobile-chat-whatsapp.png"
+                  alt="Mobile 390x844 view in WhatsApp Dark theme"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+            <figcaption class="phone-caption">Mobile View • WhatsApp Dark</figcaption>
+          </figure>
+
+          <figure class="phone-card">
+            <div
+              class="phone-bezel"
+              onclick="openLightbox('./screenshots/mobile-chat-liquid-glass.png', 'Mobile — Liquid Glass (Apple HIG)')"
+            >
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-screen">
+                <img
+                  src="./screenshots/mobile-chat-liquid-glass.png"
+                  alt="Mobile 390x844 view in Liquid Glass theme"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+            <figcaption class="phone-caption">Mobile View • Liquid Glass</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Core Capabilities -->
+      <section>
+        <div class="section-head">
+          <div>
+            <h2>Core Engineering Highlights</h2>
+            <p>Built with PostgreSQL 17, Express 5, React 19, gRPC, FlatBuffers, and fpzip WASM.</p>
+          </div>
+        </div>
+
+        <div class="cards-3">
+          <article class="card">
+            <div class="icon-badge">💬</div>
+            <h3>Context Memory &amp; 30s Idle Self-Reply</h3>
+            <p>
+              Extracts pinned user facts into PostgreSQL, summarizes older history safely without
+              splitting UTF-16 emojis, and dispatches natural check-ins after 30 seconds idle.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge">📷</div>
+            <h3>Smart Photo Intent &amp; gRPC Previews</h3>
+            <p>
+              Detects photo intent automatically or via <code>[[PHOTO: ...]]</code> tags, streams
+              Draw Things gRPC latent previews through <code>fpzip</code> WASM, and generates
+              single-line captions.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge">🛡️</div>
+            <h3>Guardrails &amp; Minor Isolation</h3>
+            <p>
+              Combines Tier 1 safety rules, adult gender-tailored deflection, and strict under-18
+              zero-reply warnings that block Private Chat mentions in prompts and outputs.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge">🔒</div>
+            <h3>Ephemeral Private Mode</h3>
+            <p>
+              Private chats for 18+ personas purge all <code>is_private = 1</code> messages on mode
+              toggle, tab exit, logout, or next sign-in.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge">🎨</div>
+            <h3>Dual Themes &amp; Custom Branding</h3>
+            <p>
+              Supports admin app-open defaults (<code>WhatsApp Dark</code> or
+              <code>Liquid Glass</code>), per-user theme selection, and live app name, tagline,
+              logo, and favicon configuration.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="icon-badge">⚙️</div>
+            <h3>Multi-Provider Admin &amp; Telemetry</h3>
+            <p>
+              Hot-swaps LM Studio, OpenAI-compatible SSE, Draw Things HTTP/gRPC, and generic REST
+              configs with token quotas, SHA-256 API keys, and structured debug prompt logging.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+      <button type="button" class="btn lightbox-close" onclick="closeLightbox()">Close ✕</button>
+      <img id="lightboxImg" src="" alt="" />
+    </div>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>Chitchat — Conversational AI &amp; Contextual Image Companion</div>
+        <div class="footer-links">
+          <a href="./specs.html">Technical Specs</a>
+          <a href="https://github.com/sibansal/chitchat" target="_blank" rel="noreferrer">
+            github.com/sibansal/chitchat
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const toggleBtn = document.getElementById('themeToggle');
+      function syncThemeLabel() {
+        const current = document.documentElement.dataset.theme === 'whatsapp' ? 'whatsapp' : 'apple_liquid';
+        toggleBtn.textContent = current === 'whatsapp' ? 'Theme: WhatsApp Dark' : 'Theme: Liquid Glass';
+      }
+      toggleBtn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'whatsapp' ? 'apple_liquid' : 'whatsapp';
+        document.documentElement.dataset.theme = next;
+        syncThemeLabel();
+      });
+      syncThemeLabel();
+
+      const lb = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lightboxImg');
+      function openLightbox(src, alt) {
+        lbImg.src = src;
+        lbImg.alt = alt;
+        lb.classList.add('open');
+      }
+      function closeLightbox() {
+        lb.classList.remove('open');
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeLightbox();
+      });
+    </script>
+  </body>
+</html>
