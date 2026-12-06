@@ -62,7 +62,7 @@ This document gives commands to deploy with Docker, seed PostgreSQL, and run tes
    ```bash
    npm run build
    ```
-6. Run the automated test suite (uses `pg-mem`):
+6. Run the automated Vitest suite (`app.test.ts`, `guardrails.test.ts`, and `jsonPayload.test.ts`):
    ```bash
    npm test
    ```

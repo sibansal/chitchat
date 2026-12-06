@@ -16,7 +16,7 @@ Supported `provider_type` values:
 - `generic_grpc`: Any gRPC streaming image server implementing `GenericImageService.GenerateImage` with live progress and preview bytes.
 
 Every configuration supports:
-- `custom_headers_json`: Extra HTTP headers merged with `Authorization: Bearer <api_key>`.
+- `custom_headers_json`: Extra HTTP headers merged case-insensitively with `Content-Type` and `Authorization: Bearer <api_key>`.
 - `custom_params_json`: Extra JSON keys merged into the outgoing request body.
 
 ## 2. Chat APIs (`lmstudio` and `generic_chat`)
@@ -28,7 +28,9 @@ Every configuration supports:
 ### Stream or Fetch Completions
 Send `POST <base_url><endpoint_path>` (default `/v1/chat/completions`) with:
 - `model`, `messages`, `temperature`, `max_tokens`, `presence_penalty` (`0.45`), `frequency_penalty` (`0.35`), `stream: true`, and `...custom_params_json`.
-- `rememberFactsFromMessage` extracts personal user facts into `chat_contexts`, and `buildOlderTurnsRecap` summarizes turns older than the 24-message window.
+- `rememberFactsFromMessage` extracts personal user facts into `chat_contexts`.
+- `buildOlderTurnsRecap` uses `truncateSafe` to summarize turns older than 24 messages without splitting emojis or UTF-16 surrogate pairs.
+- `sanitizeJsonValue` strips unpaired UTF-16 surrogates from outbound strings before `JSON.stringify` runs.
 - `normalizeMessagesForLlm` folds leading `assistant` opener turns into the `system` prompt and merges adjacent same-role turns so Mistral and Jinja templates see strict `user` / `assistant` alternation.
 - Both SSE streams (`text/event-stream`) and single JSON responses (`application/json`) are supported.
 

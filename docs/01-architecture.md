@@ -43,7 +43,8 @@ chitchat/
 │   ├── types.ts            # Shared backend TypeScript interfaces
 │   ├── utils/
 │   │   ├── crypto.ts       # Scrypt password hashing and SHA-256 API token helpers
-│   │   └── httpConfig.ts   # Custom JSON params, headers, and endpoint URL builder
+│   │   ├── httpConfig.ts   # Custom JSON params, headers, and endpoint URL builder
+│   │   └── text.ts         # UTF-16 safe truncation and JSON string sanitization
 │   ├── db/
 │   │   ├── database.ts     # PostgreSQL pool wrapper and schema definition
 │   │   ├── queries.ts      # Shared typed PostgreSQL lookup helpers
