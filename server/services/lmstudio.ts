@@ -1,5 +1,6 @@
 import type { AiApiConfig } from '../types.js';
 import { buildApiHeaders, buildEndpointUrl, parseJsonObject } from '../utils/httpConfig.js';
+import { sanitizeJsonValue } from '../utils/text.js';
 
 export interface LmStudioModelInfo {
   id: string;
@@ -135,11 +136,13 @@ export async function streamChatCompletion(params: {
     body.stream_options = { include_usage: true };
   }
 
+  const sanitizedBody = sanitizeJsonValue(body);
+
   const res = await fetch(endpointUrl, {
     method: 'POST',
     headers,
     signal,
-    body: JSON.stringify(body),
+    body: JSON.stringify(sanitizedBody),
   });
 
   if (!res.ok || !res.body) {

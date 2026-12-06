@@ -3,6 +3,7 @@ import type { DbClient } from '../db/database.js';
 import { getChatContext } from '../db/queries.js';
 import type { PinnedFact } from '../types.js';
 import { parsePinnedFacts } from './promptBuilder.js';
+import { truncateSafe } from '../utils/text.js';
 
 interface FactPattern {
   label: string;
@@ -119,7 +120,7 @@ export function buildOlderTurnsRecap(
     .slice(-10)
     .map((m) => {
       const speaker = m.role === 'user' ? 'Them' : 'You';
-      const clean = m.content.replace(/\s+/g, ' ').trim().slice(0, 120);
+      const clean = truncateSafe(m.content.replace(/\s+/g, ' ').trim(), 120);
       return `${speaker}: ${clean}`;
     });
   return snippets.join('\n');

@@ -8,6 +8,7 @@ import {
 } from './drawthingsGrpc.js';
 import { parsePinnedFacts } from './promptBuilder.js';
 import { buildApiHeaders, buildEndpointUrl, parseJsonObject } from '../utils/httpConfig.js';
+import { truncateSafe } from '../utils/text.js';
 
 function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
@@ -125,7 +126,7 @@ export function buildImageContextSnippet(
   if (chatContext) {
     const scenario = chatContext.scenario.trim();
     if (scenario) {
-      parts.push(`scene context: ${scenario.slice(0, 180)}`);
+      parts.push(`scene context: ${truncateSafe(scenario, 180)}`);
     }
 
     const facts = parsePinnedFacts(chatContext.pinned_facts_json);
@@ -134,12 +135,12 @@ export function buildImageContextSnippet(
         .slice(0, 5)
         .map((f) => `${f.label}: ${f.value}`)
         .join(', ');
-      parts.push(`details: ${factList.slice(0, 180)}`);
+      parts.push(`details: ${truncateSafe(factList, 180)}`);
     }
 
     const notes = chatContext.reference_notes.trim();
     if (notes) {
-      parts.push(`notes: ${notes.slice(0, 140)}`);
+      parts.push(`notes: ${truncateSafe(notes, 140)}`);
     }
   }
 
@@ -147,9 +148,9 @@ export function buildImageContextSnippet(
     const snippetTurns = recentMessages
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim().length > 0)
       .slice(-4)
-      .map((m) => m.content.replace(/\s+/g, ' ').trim().slice(0, 90));
+      .map((m) => truncateSafe(m.content.replace(/\s+/g, ' ').trim(), 90));
     if (snippetTurns.length > 0) {
-      parts.push(`recent chat context: ${snippetTurns.join(' | ').slice(0, 260)}`);
+      parts.push(`recent chat context: ${truncateSafe(snippetTurns.join(' | '), 260)}`);
     }
   }
 

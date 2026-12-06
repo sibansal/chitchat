@@ -23,6 +23,21 @@ export function buildEndpointUrl(baseUrl: string, endpointPath?: string): string
   return `${cleanBase}${cleanPath.startsWith('/') ? '' : '/'}${cleanPath}`;
 }
 
+/** Set a header key case-insensitively so casing variants never produce duplicate headers. */
+function setHeaderCaseInsensitive(
+  headers: Record<string, string>,
+  key: string,
+  value: string
+): void {
+  const lower = key.toLowerCase();
+  for (const existing of Object.keys(headers)) {
+    if (existing.toLowerCase() === lower) {
+      delete headers[existing];
+    }
+  }
+  headers[key] = value;
+}
+
 /** Build HTTP headers including bearer API key and optional custom headers. */
 export function buildApiHeaders(apiKey: string, customHeadersJson: string): Record<string, string> {
   const headers: Record<string, string> = {
@@ -31,10 +46,11 @@ export function buildApiHeaders(apiKey: string, customHeadersJson: string): Reco
   const custom = parseJsonObject(customHeadersJson);
   for (const [k, v] of Object.entries(custom)) {
     if (typeof v === 'string' && k.trim()) {
-      headers[k.trim()] = v;
+      setHeaderCaseInsensitive(headers, k.trim(), v);
     }
   }
-  if (apiKey.trim() && !headers.Authorization) {
+  const hasAuth = Object.keys(headers).some((k) => k.toLowerCase() === 'authorization');
+  if (apiKey.trim() && !hasAuth) {
     headers.Authorization = `Bearer ${apiKey.trim()}`;
   }
   return headers;
