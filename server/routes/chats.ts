@@ -22,6 +22,7 @@ import { buildSystemPrompt, normalizeMessagesForLlm, parsePinnedFacts } from '..
 import { hasChatQuota, hasImageQuota, recordChatUsage, recordImageUsage } from '../services/tokens.js';
 import type { ChatRecord, MessageRecord, PersonaRecord, PublicUser } from '../types.js';
 import { createLogger } from '../utils/logger.js';
+import { formatImageReplyOneLiner } from '../utils/text.js';
 
 const log = createLogger('chats-routes');
 
@@ -78,25 +79,39 @@ async function generateContextualPhotoAndCaption(params: {
   user: PublicUser;
   prompt: string;
   userMsgId: string;
+  includeChatContext?: boolean;
   captionOverride?: string;
 }): Promise<{
   imageDataUrl: string;
   caption: string;
   model: string;
 }> {
-  const { db, chat, persona, user, prompt, userMsgId, captionOverride } = params;
+  const {
+    db,
+    chat,
+    persona,
+    user,
+    prompt,
+    userMsgId,
+    includeChatContext = true,
+    captionOverride,
+  } = params;
   const apiConfig = await resolveApiConfig(db, 'image');
-  const contextRow = await getChatContext(db, chat.id);
-  const priorMessages = await db.query<{
-    role: 'user' | 'assistant' | 'system';
-    content: string;
-    guardrail_triggered: string;
-  }>(
-    'SELECT role, content, guardrail_triggered FROM messages WHERE chat_id = $1 AND id <> $2 ORDER BY created_at DESC LIMIT 24',
-    [chat.id, userMsgId]
-  );
-  priorMessages.reverse();
-  const cleanRecent = priorMessages.filter((m) => m.guardrail_triggered === 'none');
+  const contextRow = includeChatContext ? await getChatContext(db, chat.id) : undefined;
+  const cleanRecent = includeChatContext
+    ? (
+        await db.query<{
+          role: 'user' | 'assistant' | 'system';
+          content: string;
+          guardrail_triggered: string;
+        }>(
+          'SELECT role, content, guardrail_triggered FROM messages WHERE chat_id = $1 AND id <> $2 ORDER BY created_at DESC LIMIT 24',
+          [chat.id, userMsgId]
+        )
+      )
+        .reverse()
+        .filter((m) => m.guardrail_triggered === 'none')
+    : [];
 
   const imgResult = await generateConfiguredImage({
     apiConfig,
@@ -104,11 +119,11 @@ async function generateContextualPhotoAndCaption(params: {
     mode: chat.mode,
     persona,
     chatContext: contextRow,
-    recentMessages: cleanRecent,
+    recentMessages: includeChatContext ? cleanRecent : undefined,
     userId: user.id,
   });
 
-  let caption = captionOverride?.trim() ?? '';
+  let caption = formatImageReplyOneLiner(captionOverride ?? '', prompt);
   if (isMinorPersona(persona) && caption && containsMinorUnsafeContent(caption)) {
     caption = '';
   }
@@ -127,9 +142,9 @@ async function generateContextualPhotoAndCaption(params: {
         olderRecap,
       });
       const captionPrompt =
-        `[System instruction: You just took and sent a photo to ${user.display_name} matching their request: "${prompt}". ` +
-        `Write one short, natural in-character chat message reacting to sending this photo in the current conversation. ` +
-        `Never say "Here you go" or mention being an AI.]`;
+        `[System instruction: You just sent a photo to ${user.display_name}. ` +
+        `Write ONLY one short, casual single-line reaction (1 short sentence under 15 words, no line breaks). ` +
+        `Do NOT describe image details, do NOT repeat or mention any prompt, never say "Here you go", and never mention being an AI.]`;
       const captionMessages = normalizeMessagesForLlm(systemPrompt, [
         ...cleanRecent.slice(-12),
         { role: 'user', content: captionPrompt },
@@ -139,12 +154,8 @@ async function generateContextualPhotoAndCaption(params: {
         messages: captionMessages,
         onToken: () => {},
       });
-      const cleaned = captionResult.fullText.trim().replace(/^["']|["']$/g, '').trim();
-      if (
-        cleaned &&
-        !/^here you go[.!]*$/i.test(cleaned) &&
-        !(isMinorPersona(persona) && containsMinorUnsafeContent(cleaned))
-      ) {
+      const cleaned = formatImageReplyOneLiner(captionResult.fullText, prompt);
+      if (cleaned && !(isMinorPersona(persona) && containsMinorUnsafeContent(cleaned))) {
         caption = cleaned;
       }
       if (captionResult.promptTokens > 0 || captionResult.completionTokens > 0) {
@@ -1002,6 +1013,7 @@ export function createChatsRouter(db: DbClient): Router {
         user,
         prompt: parsed.data.prompt,
         userMsgId,
+        includeChatContext: false,
       });
 
       const assistantMsgId = randomUUID();

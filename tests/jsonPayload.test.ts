@@ -3,7 +3,12 @@ import { buildOlderTurnsRecap } from '../server/services/memory.js';
 import { streamChatCompletion } from '../server/services/lmstudio.js';
 import type { AiApiConfig } from '../server/types.js';
 import { buildApiHeaders } from '../server/utils/httpConfig.js';
-import { sanitizeJsonValue, sanitizeUtf16, truncateSafe } from '../server/utils/text.js';
+import {
+  formatImageReplyOneLiner,
+  sanitizeJsonValue,
+  sanitizeUtf16,
+  truncateSafe,
+} from '../server/utils/text.js';
 
 const LONE_SURROGATE_RE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
@@ -112,5 +117,17 @@ describe('UTF-16 safe JSON payload and header builders', () => {
     const sentBody = String(init.body ?? '');
     expect(sentBody).not.toMatch(/\\ud[89a-f]/i);
     expect(() => JSON.parse(sentBody)).not.toThrow();
+  });
+
+  it('formats image captions as single-liners without repeating the image prompt', () => {
+    expect(
+      formatImageReplyOneLiner(
+        'Prompt: cafe window in rain\nJust took this quick shot!\nWant to see another angle?',
+        'cafe window in rain'
+      )
+    ).toBe('Just took this quick shot!');
+
+    expect(formatImageReplyOneLiner('cafe window in rain', 'cafe window in rain')).toBe('');
+    expect(formatImageReplyOneLiner('Here you go!', 'anything')).toBe('');
   });
 });

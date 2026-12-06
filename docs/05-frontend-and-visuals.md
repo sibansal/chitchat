@@ -24,7 +24,7 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - Opens `PersonaProfileDrawer.tsx` like WhatsApp Contact Info when the user clicks the AI DP (or name header), showing large DP, About/bio, personality traits, custom DP reset, and mode details.
    - Messages render on the dark doodle wallpaper (`.wa-wallpaper`) with bubble tails, timestamps, blue read ticks (`CheckCheck`), and one-by-one message deletion (`DELETE /api/chats/:id/messages/:messageId` with `ConfirmDialog.tsx`).
    - For under-`18` personalities, blocked text or photo requests show only a Safety Warning banner in chat (`warning` state) with no persona reply bubble.
-   - Bottom composer provides a camera toggle to ask for a photo explicitly, and normal chat messages also detect natural photo requests automatically or via `[[PHOTO: ...]]`.
+   - Bottom composer provides a camera toggle to request a photo explicitly (without attaching recent chat context), and normal chat messages also detect photo requests automatically (with chat context) or via `[[PHOTO: ...]]`. Photo replies show one short single-line caption without repeating the prompt.
    - If the chat stays open and idle for `30` seconds with no active typing, `ChatWindow.tsx` triggers one natural idle self-reply via `POST /api/chats/:id/idle-ping`.
    - Clicking any received photo opens `ImageLightbox`.
 4. **Photo Lightbox (`ImageLightbox.tsx`)**:

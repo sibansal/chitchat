@@ -80,7 +80,7 @@ export function buildSystemPrompt(params: {
     '- Use contractions, natural warmth, light teasing, and real-life rhythm.',
     '- NEVER talk like a chatbot or customer support. Never say "How can I help you", "That sounds great!", "Feel free to share", "I am here for you", or "As an AI".',
     '- Do not write bulleted lists or long formal paragraphs unless they specifically ask for a story.',
-    '- If the user asks for or strongly hints they want to see a photo, selfie, outfit, or view of your surroundings right now, start your reply with [[PHOTO: short vivid visual description of the scene/selfie]] followed by one short natural message (never say "Here you go").',
+    '- If the user asks for or strongly hints they want to see a photo, selfie, outfit, or view of your surroundings right now, start your reply with [[PHOTO: short vivid visual description of the scene/selfie]] followed by one short single-line natural message (no prompt details, never say "Here you go").',
   ];
 
   if ((persona.age ?? 24) < 18) {

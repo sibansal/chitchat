@@ -265,7 +265,14 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       }
       return new Response(
         JSON.stringify({
-          choices: [{ message: { content: 'Caught that rainy Bandra window glow for you!' } }],
+          choices: [
+            {
+              message: {
+                content:
+                  'Caught that rainy Bandra window glow for you!\nLet me know if you want another.',
+              },
+            },
+          ],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -280,12 +287,14 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       'Caught that rainy Bandra window glow for you!'
     );
     expect(safeImgRes.body.assistantMessage.content).not.toBe('Here you go!');
+    expect(safeImgRes.body.assistantMessage.content).not.toContain('Second');
     expect(safeImgRes.body.assistantMessage.image_prompt).toBeNull();
     expect(capturedSafeImgBody.width).toBe(1024);
     expect(capturedSafeImgBody.height).toBe(576);
     expect(capturedSafeImgBody.sampler_name).toBe('UniPC');
     expect(capturedSafeImgBody.negative_prompt).toBe('blurry, safe-filter-block, nsfw');
-    expect(String(capturedSafeImgBody.prompt)).toContain('Testing active admin chat config');
+    expect(String(capturedSafeImgBody.prompt)).not.toContain('recent chat context');
+    expect(String(capturedSafeImgBody.prompt)).not.toContain('Testing active admin chat config');
     expect(String(capturedSafeImgBody.prompt)).toContain('Aanya Sharma');
     expect(String(capturedSafeImgBody.prompt)).toContain('consistent facial identity');
     expect(String(capturedSafeImgBody.prompt)).toContain('phi 1.618 golden ratio');
@@ -568,10 +577,12 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .set('Authorization', `Bearer ${alexToken}`);
     const chatId = chatsRes.body.chats[0].id as string;
 
-    // 1. Natural photo request sent to /messages auto-triggers image generation without /imagine
-    globalThis.fetch = vi.fn(async (url) => {
+    // 1. Send a normal turn first, then a natural photo request to /messages (auto-detected photo includes chat context)
+    let capturedAutoImgBody: Record<string, unknown> = {};
+    globalThis.fetch = vi.fn(async (url, init) => {
       const target = String(url);
       if (target.includes('/sdapi/v1/txt2img')) {
+        capturedAutoImgBody = JSON.parse(String(init?.body ?? '{}'));
         return new Response(JSON.stringify({ images: ['c2VsZmllX2Jhc2U2NA=='] }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -583,6 +594,11 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       );
     }) as unknown as typeof fetch;
 
+    await request(app)
+      .post(`/api/chats/${chatId}/messages`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ content: 'I am sitting at a cozy Bandra coffee bar right now' });
+
     const autoImgMsg = await request(app)
       .post(`/api/chats/${chatId}/messages`)
       .set('Authorization', `Bearer ${alexToken}`)
@@ -591,6 +607,8 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(autoImgMsg.text).toContain('generating_image');
     expect(autoImgMsg.text).toContain('data:image/png;base64,c2VsZmllX2Jhc2U2NA==');
     expect(autoImgMsg.text).toContain('Fresh coffee and chaos over here.');
+    expect(String(capturedAutoImgBody.prompt)).toContain('recent chat context:');
+    expect(String(capturedAutoImgBody.prompt)).toContain('Bandra coffee bar');
 
     // 2. Idle ping skips when a message was just sent (<25s)
     const immediateIdle = await request(app)

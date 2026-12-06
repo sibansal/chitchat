@@ -31,3 +31,39 @@ export function sanitizeJsonValue<T>(value: T): T {
   }
   return value;
 }
+
+/** Normalize an image reply/caption to one short line with zero echoed prompt text. */
+export function formatImageReplyOneLiner(rawText: string, imagePrompt?: string): string {
+  let cleaned = sanitizeUtf16(rawText)
+    .replace(/\[\[PHOTO:[\s\S]*?\]\]/gi, ' ')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/^(?:prompt|image\s*prompt|caption)\s*:\s*/i, '')
+    .trim();
+
+  if (!cleaned || /^here you go[.!]*$/i.test(cleaned)) {
+    return '';
+  }
+
+  const normalizedPrompt = sanitizeUtf16(imagePrompt ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (normalizedPrompt.length >= 6) {
+    const escaped = normalizedPrompt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    cleaned = cleaned.replace(new RegExp(escaped, 'gi'), '').replace(/\s+/g, ' ').trim();
+    cleaned = cleaned.replace(/^[,:\-–—\s]+|[,:\-–—\s]+$/g, '').trim();
+  }
+
+  if (!cleaned || /^here you go[.!]*$/i.test(cleaned)) {
+    return '';
+  }
+
+  const firstSentenceMatch = cleaned.match(/^(.+?[.!?])(?:\s|$)/);
+  if (firstSentenceMatch && firstSentenceMatch[1].trim().length >= 3) {
+    cleaned = firstSentenceMatch[1].trim();
+  }
+
+  return truncateSafe(cleaned, 140);
+}

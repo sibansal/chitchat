@@ -44,13 +44,14 @@ Send `POST <base_url><endpoint_path>` (default `/v1/chat/completions`) with:
 Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Things, `/v1/images/generations` for generic image APIs) using the active Admin config:
 - Configurable `width` and `height` set by the admin.
 - `steps`, `cfg_scale`, optional `model`, and `...custom_params_json`.
-- Attaches chat context (`scenario`, pinned facts, notes, and recent chat turns) into the prompt and `generic_image` `chat_context` field.
+- Attaches bound `chat_contexts` and recent chat turns only when the AI detects a photo request automatically (`detectPhotoIntent` or `[[PHOTO: ...]]`).
+- Manual camera requests (`POST /api/chats/:id/image`) do not attach recent chat context.
 - Uses `negative_prompt_safe` and `prompt_append_safe` in `censored` mode.
 - Uses `negative_prompt_private` and `prompt_append_private` in `private` mode.
 - If `include_persona` is enabled, the prompt includes the active chatbot persona (`name`, `persona_gender`, `tagline`).
 - If `keep_face_same` is enabled, the prompt adds `persona.face_description` and identity cues, and `generic_image` payloads also include `keep_face_same: true` and `face_reference_base64`.
 - If `use_phi_beauty_ratio` is enabled, the prompt adds `phi 1.618` golden-ratio facial harmony cues.
-- Calls the active Chat API after image creation to generate a short in-character caption message instead of hardcoded `Here you go!`.
+- Calls the active Chat API after image creation to produce one short single-line caption without echoing any image prompt text (never static `Here you go!`).
 - When `LOG_LEVEL=debug`, `drawthings.ts` and `drawthingsGrpc.ts` log the final crafted `finalPrompt` and negative prompt before sending the HTTP or gRPC request.
 
 ### Live Preview Progress Polling
