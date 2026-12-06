@@ -3,6 +3,7 @@ import path from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { ensureSchema, type DbClient } from './db/database.js';
+import { getAiSettings } from './db/queries.js';
 import { seedDatabase } from './db/seed.js';
 import { createAdminRouter } from './routes/admin.js';
 import { createAuthRouter } from './routes/auth.js';
@@ -16,7 +17,11 @@ const log = createLogger('app');
 export async function createApp(db: DbClient): Promise<express.Express> {
   await ensureSchema(db);
   const seedSummary = await seedDatabase(db);
-  log.info('Database schema verified and seed check finished', seedSummary);
+  const settings = await getAiSettings(db);
+  log.info('Database schema verified and seed check finished', {
+    ...seedSummary,
+    defaultTheme: settings.default_theme ?? 'whatsapp',
+  });
 
   const app = express();
   app.use(cors());

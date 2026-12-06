@@ -7,10 +7,19 @@ import { ChatSidebar } from './components/ChatSidebar';
 import { ChatWindow } from './components/ChatWindow';
 import { PersonaPicker } from './components/PersonaPicker';
 import { UserSettingsModal } from './components/UserSettingsModal';
-import type { ChatSummary, User } from './types';
+import type { AppTheme, ChatSummary, User } from './types';
+
+const THEME_CACHE_KEY = 'chitchat_theme';
+
+function readCachedTheme(): AppTheme {
+  if (typeof window === 'undefined') return 'whatsapp';
+  const stored = window.localStorage.getItem(THEME_CACHE_KEY);
+  return stored === 'apple_liquid' ? 'apple_liquid' : 'whatsapp';
+}
 
 export function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [defaultTheme, setDefaultTheme] = useState<AppTheme>(readCachedTheme);
   const [authChecking, setAuthChecking] = useState(true);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -19,7 +28,27 @@ export function App() {
   const [userSettingsOpen, setUserSettingsOpen] = useState(false);
   const [desktopSidebarHidden, setDesktopSidebarHidden] = useState(false);
 
+  const effectiveTheme: AppTheme = user?.preferred_theme ?? defaultTheme;
+
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = effectiveTheme;
+    }
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(THEME_CACHE_KEY, effectiveTheme);
+    }
+  }, [effectiveTheme]);
+
+  useEffect(() => {
+    authApi
+      .getTheme()
+      .then((res) => {
+        if (res.defaultTheme === 'whatsapp' || res.defaultTheme === 'apple_liquid') {
+          setDefaultTheme(res.defaultTheme);
+        }
+      })
+      .catch(() => {});
+
     const token = getStoredToken();
     if (!token) {
       setAuthChecking(false);
@@ -27,7 +56,10 @@ export function App() {
     }
     authApi
       .me()
-      .then((res) => setUser(res.user))
+      .then((res) => {
+        setUser(res.user);
+        if (res.defaultTheme) setDefaultTheme(res.defaultTheme);
+      })
       .catch(() => setStoredToken(null))
       .finally(() => setAuthChecking(false));
   }, []);
@@ -83,7 +115,14 @@ export function App() {
   }
 
   if (!user) {
-    return <AuthView onAuthenticated={(u) => setUser(u)} />;
+    return (
+      <AuthView
+        onAuthenticated={(u, nextDefaultTheme) => {
+          setUser(u);
+          if (nextDefaultTheme) setDefaultTheme(nextDefaultTheme);
+        }}
+      />
+    );
   }
 
   // On mobile (< md), show full-screen Chats list when no chat or admin is open.
@@ -121,6 +160,8 @@ export function App() {
       >
         {activeView === 'admin' && user.role === 'admin' ? (
           <AdminPanel
+            defaultTheme={defaultTheme}
+            onDefaultThemeChanged={(nextTheme) => setDefaultTheme(nextTheme)}
             onBackToChat={() => setActiveView('chat')}
             onOpenMobileMenu={() => setActiveView('chat')}
             desktopSidebarHidden={desktopSidebarHidden}
@@ -212,6 +253,8 @@ export function App() {
       {userSettingsOpen && (
         <UserSettingsModal
           user={user}
+          defaultTheme={defaultTheme}
+          onUserUpdated={(updatedUser) => setUser(updatedUser)}
           onClose={() => setUserSettingsOpen(false)}
           onLogout={() => {
             setUserSettingsOpen(false);

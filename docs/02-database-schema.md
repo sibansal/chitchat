@@ -33,6 +33,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `display_name` (TEXT): Name shown in chats.
 - `gender` (TEXT): `woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`.
 - `role` (TEXT): `user` or `admin`.
+- `preferred_theme` (TEXT): Nullable user theme override (`whatsapp`, `apple_liquid`, or NULL to follow admin default).
 - `token_quota` (INTEGER): Maximum monthly/allocated token budget.
 - `tokens_used` (INTEGER): Total tokens spent by this user.
 - `image_credits_quota` (INTEGER): Maximum image generations allowed.
@@ -94,6 +95,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `draw_things_height` (INTEGER): Default `768`.
 - `default_user_token_quota` (INTEGER): Default `100000`.
 - `default_image_quota` (INTEGER): Default `50`.
+- `default_theme` (TEXT): Default UI theme on app open (`whatsapp` or `apple_liquid`, default `whatsapp`).
 - `updated_at` (TEXT): ISO timestamp.
 
 ### `personalities`

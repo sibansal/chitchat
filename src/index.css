@@ -2,9 +2,11 @@
 
 @layer base {
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background-color: #0b141a;
     color: #e9edef;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
@@ -55,4 +57,297 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(134, 150, 160, 0.45);
+}
+
+/* ============================================================================
+   Liquid Glass (Apple HIG Material System)
+   Spatial obsidian canvas, neutral Apple dark frosted glass materials with
+   specular rim refraction, continuous corners, and iOS/macOS HIG system colors.
+   ============================================================================ */
+
+html[data-theme="apple_liquid"] body {
+  background:
+    radial-gradient(ellipse 65% 55% at 15% 10%, rgba(10, 132, 255, 0.24), transparent 58%),
+    radial-gradient(ellipse 55% 50% at 88% 16%, rgba(94, 92, 230, 0.2), transparent 56%),
+    radial-gradient(ellipse 60% 45% at 50% 95%, rgba(100, 210, 255, 0.12), transparent 58%),
+    #05070d;
+  color: #ffffff;
+}
+
+html[data-theme="apple_liquid"] .wa-wallpaper {
+  background-color: transparent;
+  background-image:
+    radial-gradient(ellipse 60% 50% at 16% 18%, rgba(10, 132, 255, 0.26), transparent 55%),
+    radial-gradient(ellipse 52% 48% at 84% 22%, rgba(94, 92, 230, 0.22), transparent 55%),
+    radial-gradient(ellipse 55% 42% at 48% 92%, rgba(100, 210, 255, 0.14), transparent 58%),
+    linear-gradient(180deg, rgba(8, 10, 18, 0.92) 0%, rgba(5, 7, 13, 0.96) 100%);
+  background-size: cover;
+}
+
+html[data-theme="apple_liquid"] .wa-tail-out::before,
+html[data-theme="apple_liquid"] .wa-tail-in::before {
+  display: none;
+}
+
+html[data-theme="apple_liquid"] .wa-tail-out,
+html[data-theme="apple_liquid"] .wa-tail-in {
+  border-radius: 1.25rem;
+}
+
+/* Primary Spatial Canvas (#0b141a) */
+html[data-theme="apple_liquid"] [class~="bg-[#0b141a]"] {
+  background:
+    radial-gradient(ellipse 65% 55% at 15% 10%, rgba(10, 132, 255, 0.22), transparent 58%),
+    radial-gradient(ellipse 55% 50% at 88% 16%, rgba(94, 92, 230, 0.18), transparent 56%),
+    #05070d;
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#0b141a]/40"] {
+  background-color: rgba(18, 18, 22, 0.44);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#0b141a]/60"] {
+  background-color: rgba(20, 20, 26, 0.58);
+  backdrop-filter: blur(28px) saturate(195%);
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#0b141a]/70"] {
+  background-color: rgba(18, 18, 24, 0.66);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#0b141a]/80"] {
+  background-color: rgba(12, 13, 18, 0.72);
+  backdrop-filter: blur(28px) saturate(195%);
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#0b141a]/90"],
+html[data-theme="apple_liquid"] [class~="bg-[#0b141a]/95"] {
+  background-color: rgba(14, 15, 21, 0.84);
+  backdrop-filter: blur(38px) saturate(210%);
+  -webkit-backdrop-filter: blur(38px) saturate(210%);
+}
+
+html[data-theme="apple_liquid"] [class~="from-[#0b141a]/90"] {
+  --tw-gradient-from: rgba(10, 12, 18, 0.88);
+}
+
+html[data-theme="apple_liquid"] [class~="via-[#0b141a]/65"] {
+  --tw-gradient-via: rgba(10, 12, 18, 0.6);
+}
+
+/* Primary Grouped Glass Materials (#111b21) — Apple HIG systemChrome / grouped glass */
+html[data-theme="apple_liquid"] [class~="bg-[#111b21]"] {
+  background: linear-gradient(165deg, rgba(36, 36, 44, 0.62) 0%, rgba(22, 22, 28, 0.72) 100%);
+  backdrop-filter: blur(42px) saturate(210%);
+  -webkit-backdrop-filter: blur(42px) saturate(210%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
+    0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#111b21]/60"] {
+  background-color: rgba(120, 120, 128, 0.2);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* Floating Pill Materials (#182229) */
+html[data-theme="apple_liquid"] [class~="bg-[#182229]"],
+html[data-theme="apple_liquid"] [class~="bg-[#182229]/95"] {
+  background: rgba(44, 44, 52, 0.62);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* Elevated Liquid Glass Bars, Cards & Incoming iMessage Bubbles (#202c33, #222e35) */
+html[data-theme="apple_liquid"] [class~="bg-[#202c33]"],
+html[data-theme="apple_liquid"] [class~="bg-[#222e35]"] {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.06) 100%);
+  backdrop-filter: blur(36px) saturate(210%);
+  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.24),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
+    0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#202c33]/40"] {
+  background-color: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px) saturate(185%);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#202c33]/70"],
+html[data-theme="apple_liquid"] [class~="hover:bg-[#202c33]/70"]:hover,
+html[data-theme="apple_liquid"] [class~="hover:bg-[#202c33]"]:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Apple HIG Dark Fill Controls, Inputs & Capsule Buttons (#2a3942, #3b4a54) */
+html[data-theme="apple_liquid"] [class~="bg-[#2a3942]"] {
+  background-color: rgba(120, 120, 128, 0.24);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#2a3942]/60"],
+html[data-theme="apple_liquid"] [class~="hover:bg-[#2a3942]/60"]:hover,
+html[data-theme="apple_liquid"] [class~="hover:bg-[#2a3942]"]:hover {
+  background-color: rgba(120, 120, 128, 0.32);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#3b4a54]"],
+html[data-theme="apple_liquid"] [class~="hover:bg-[#3b4a54]"]:hover {
+  background-color: rgba(120, 120, 128, 0.42);
+}
+
+/* Luminous Specular Rim Hairline Separators */
+html[data-theme="apple_liquid"] [class~="border-[#2a3942]"],
+html[data-theme="apple_liquid"] [class~="border-[#202c33]"],
+html[data-theme="apple_liquid"] [class~="border-[#3b4a54]"] {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme="apple_liquid"] [class~="border-[#2a3942]/60"],
+html[data-theme="apple_liquid"] [class~="border-[#202c33]/70"] {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="apple_liquid"] [class~="hover:border-[#3b4a54]"]:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+html[data-theme="apple_liquid"] [class~="divide-[#202c33]"] > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+/* Apple HIG Dark System Blue (#0a84ff) Interactive Primary Controls */
+html[data-theme="apple_liquid"] [class~="bg-[#00a884]"] {
+  background: linear-gradient(180deg, #339cff 0%, #0a84ff 100%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.44),
+    0 8px 22px rgba(10, 132, 255, 0.38);
+}
+
+html[data-theme="apple_liquid"] [class~="hover:bg-[#029070]"]:hover,
+html[data-theme="apple_liquid"] [class~="bg-[#029070]"] {
+  background: linear-gradient(180deg, #4da9ff 0%, #178bff 100%);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#00a884]/15"] {
+  background-color: rgba(10, 132, 255, 0.18);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#00a884]/20"] {
+  background-color: rgba(10, 132, 255, 0.24);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#00a884]/30"] {
+  background-color: rgba(10, 132, 255, 0.34);
+}
+
+/* Glossy iMessage System Blue Liquid Glass Bubbles (#005c4b) */
+html[data-theme="apple_liquid"] [class~="bg-[#005c4b]"] {
+  background: linear-gradient(145deg, rgba(34, 146, 255, 0.94) 0%, rgba(10, 132, 255, 0.86) 55%, rgba(0, 102, 224, 0.88) 100%);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
+    0 8px 24px rgba(10, 132, 255, 0.28);
+  color: #ffffff;
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#005c4b]/40"] {
+  background-color: rgba(10, 132, 255, 0.24);
+}
+
+html[data-theme="apple_liquid"] [class~="hover:bg-[#00745f]"]:hover,
+html[data-theme="apple_liquid"] [class~="bg-[#00745f]"] {
+  background: linear-gradient(145deg, rgba(50, 158, 255, 0.96) 0%, rgba(10, 132, 255, 0.9) 100%);
+}
+
+/* Apple HIG Semantic Accent & Label Colors */
+html[data-theme="apple_liquid"] [class~="text-[#00a884]"] {
+  color: #409cff;
+}
+
+html[data-theme="apple_liquid"] [class~="text-[#53bdeb]"] {
+  color: #64d2ff;
+}
+
+html[data-theme="apple_liquid"] [class~="text-[#ffd279]"] {
+  color: #ffd60a;
+}
+
+html[data-theme="apple_liquid"] [class~="border-[#00a884]"],
+html[data-theme="apple_liquid"] [class~="focus:border-[#00a884]"]:focus {
+  border-color: #0a84ff;
+}
+
+html[data-theme="apple_liquid"] [class~="border-[#00a884]/30"] {
+  border-color: rgba(10, 132, 255, 0.34);
+}
+
+html[data-theme="apple_liquid"] [class~="border-[#00a884]/40"] {
+  border-color: rgba(10, 132, 255, 0.44);
+}
+
+html[data-theme="apple_liquid"] [class~="border-[#00a884]/50"] {
+  border-color: rgba(10, 132, 255, 0.56);
+}
+
+html[data-theme="apple_liquid"] [class~="border-[#00a884]/70"] {
+  border-color: rgba(10, 132, 255, 0.76);
+}
+
+/* Pure White Foreground on System Blue Controls */
+html[data-theme="apple_liquid"] [class~="bg-[#00a884]"][class~="text-[#111b21]"],
+html[data-theme="apple_liquid"] [class~="bg-[#00a884]"] [class~="text-[#111b21]"] {
+  color: #ffffff;
+}
+
+/* Apple HIG Dark Mode Label Hierarchy */
+html[data-theme="apple_liquid"] [class~="text-[#e9edef]"] {
+  color: #ffffff;
+}
+
+html[data-theme="apple_liquid"] [class~="text-[#aebac1]"] {
+  color: rgba(235, 235, 245, 0.72);
+}
+
+html[data-theme="apple_liquid"] [class~="text-[#8696a0]"],
+html[data-theme="apple_liquid"] [class~="placeholder-[#8696a0]"]::placeholder {
+  color: rgba(235, 235, 245, 0.54);
+}
+
+html[data-theme="apple_liquid"] [class~="text-[#667781]"] {
+  color: rgba(235, 235, 245, 0.4);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-[#8696a0]"] {
+  background-color: rgba(235, 235, 245, 0.6);
+}
+
+html[data-theme="apple_liquid"] [class~="bg-black/60"],
+html[data-theme="apple_liquid"] [class~="bg-black/75"] {
+  background-color: rgba(4, 6, 12, 0.54);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+}
+
+html[data-theme="apple_liquid"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+html[data-theme="apple_liquid"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.36);
 }

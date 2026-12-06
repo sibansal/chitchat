@@ -16,6 +16,7 @@ import { createLogger } from '../utils/logger.js';
 const log = createLogger('auth-routes');
 
 const genderEnum = z.enum(['woman', 'man', 'trans', 'non_binary', 'prefer_not_to_say']);
+const themeEnum = z.enum(['whatsapp', 'apple_liquid']);
 
 const registerSchema = z.object({
   username: z.string().trim().min(2).max(32),
@@ -33,6 +34,7 @@ const loginSchema = z.object({
 const profileSchema = z.object({
   display_name: z.string().trim().min(1).max(48).optional(),
   gender: genderEnum.optional(),
+  preferred_theme: themeEnum.nullable().optional(),
 });
 
 const createTokenSchema = z.object({
@@ -52,6 +54,13 @@ async function clearUserTemporaryPrivateChats(db: DbClient, userId: string): Pro
 export function createAuthRouter(db: DbClient): Router {
   const router = Router();
   const { requireAuth } = createAuthMiddleware(db);
+
+  router.get('/theme', async (_req, res) => {
+    const settings = await getAiSettings(db);
+    const defaultTheme = settings.default_theme ?? 'whatsapp';
+    log.debug('Served default theme on app open', { defaultTheme });
+    res.json({ defaultTheme });
+  });
 
   router.post('/register', async (req, res) => {
     const parsed = registerSchema.safeParse(req.body);
@@ -98,8 +107,17 @@ export function createAuthRouter(db: DbClient): Router {
 
     const created = (await getUserById(db, id))!;
     const token = signSessionToken(id);
-    log.info('User registered', { userId: id, username: normalizedUsername, gender });
-    res.status(201).json({ token, user: toPublicUser(created) });
+    log.info('User registered', {
+      userId: id,
+      username: normalizedUsername,
+      gender,
+      defaultTheme: settings.default_theme ?? 'whatsapp',
+    });
+    res.status(201).json({
+      token,
+      user: toPublicUser(created),
+      defaultTheme: settings.default_theme ?? 'whatsapp',
+    });
   });
 
   router.post('/login', async (req, res) => {
@@ -129,16 +147,27 @@ export function createAuthRouter(db: DbClient): Router {
 
     await clearUserTemporaryPrivateChats(db, user.id);
     const token = signSessionToken(user.id);
+    const settings = await getAiSettings(db);
     log.info('User logged in and temporary private messages cleared', {
       userId: user.id,
       username: user.username,
       role: user.role,
+      preferredTheme: user.preferred_theme ?? 'default',
+      defaultTheme: settings.default_theme ?? 'whatsapp',
     });
-    res.json({ token, user: toPublicUser(user) });
+    res.json({
+      token,
+      user: toPublicUser(user),
+      defaultTheme: settings.default_theme ?? 'whatsapp',
+    });
   });
 
   router.get('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
-    res.json({ user: req.user });
+    const settings = await getAiSettings(db);
+    res.json({
+      user: req.user,
+      defaultTheme: settings.default_theme ?? 'whatsapp',
+    });
   });
 
   router.post('/logout', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -162,11 +191,23 @@ export function createAuthRouter(db: DbClient): Router {
     }
 
     const nextName = parsed.data.display_name ?? user.display_name;
+    const nextTheme =
+      parsed.data.preferred_theme !== undefined
+        ? parsed.data.preferred_theme
+        : (user.preferred_theme ?? null);
 
-    await db.execute('UPDATE users SET display_name = $1 WHERE id = $2', [
+    await db.execute('UPDATE users SET display_name = $1, preferred_theme = $2 WHERE id = $3', [
       nextName,
+      nextTheme,
       user.id,
     ]);
+
+    if (parsed.data.preferred_theme !== undefined) {
+      log.info('User updated custom theme preference', {
+        userId: user.id,
+        preferredTheme: nextTheme ?? 'default',
+      });
+    }
 
     const updated = (await getUserById(db, user.id))!;
     res.json({ user: toPublicUser(updated) });

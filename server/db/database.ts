@@ -22,6 +22,7 @@ export const POSTGRES_SCHEMA_SQL = `
     display_name TEXT NOT NULL,
     gender TEXT NOT NULL DEFAULT 'prefer_not_to_say',
     role TEXT NOT NULL DEFAULT 'user',
+    preferred_theme TEXT DEFAULT NULL,
     token_quota INTEGER NOT NULL DEFAULT 100000,
     tokens_used INTEGER NOT NULL DEFAULT 0,
     image_credits_quota INTEGER NOT NULL DEFAULT 50,
@@ -56,6 +57,7 @@ export const POSTGRES_SCHEMA_SQL = `
     draw_things_height INTEGER NOT NULL DEFAULT 768,
     default_user_token_quota INTEGER NOT NULL DEFAULT 100000,
     default_image_quota INTEGER NOT NULL DEFAULT 50,
+    default_theme TEXT NOT NULL DEFAULT 'whatsapp',
     updated_at TEXT NOT NULL
   );
 
@@ -202,4 +204,6 @@ export async function ensureSchema(db: DbClient): Promise<void> {
   await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS prompt_append_private TEXT NOT NULL DEFAULT '';");
   await db.exec('ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS keep_face_same INTEGER NOT NULL DEFAULT 0;');
   await db.exec('ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS use_phi_beauty_ratio INTEGER NOT NULL DEFAULT 0;');
+  await db.exec('ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_theme TEXT DEFAULT NULL;');
+  await db.exec("ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS default_theme TEXT NOT NULL DEFAULT 'whatsapp';");
 }

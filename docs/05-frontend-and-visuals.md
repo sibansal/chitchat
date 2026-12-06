@@ -1,10 +1,19 @@
 # Frontend Views and Image Loader
 
-This document defines the mobile-first user interface screens, photo lightbox, and image loading card.
+This document defines the multi-theme user interface (`WhatsApp Dark` and `Liquid Glass`), mobile-first screens, photo lightbox, and image loading card.
 
-## 1. WhatsApp Dark Mode Layout and Core Screens
+## 1. Multi-Theme UI System (`WhatsApp Dark` & `Liquid Glass`)
 
-All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height where full-screen, WhatsApp dark colors (`#0b141a`, `#111b21`, `#202c33`, `#2a3942`, `#005c4b`, `#00a884`, `#e9edef`, `#8696a0`), and safe-area bottom padding on mobile phones.
+ChitChat renders every screen, sidebar, modal, drawer, chat bubble, and Admin Panel surface using one of two selectable themes driven by `html[data-theme]` in `src/index.css`:
+
+1. **`whatsapp` (WhatsApp Dark Mode)**: Dark slate surfaces (`#0b141a`, `#111b21`, `#202c33`, `#2a3942`), WhatsApp green accents (`#005c4b`, `#00a884`), subtle doodle wallpaper (`.wa-wallpaper`), and corner bubble tails.
+2. **`apple_liquid` (`Liquid Glass`)**: Spatial obsidian canvas with ambient light refractions, Apple HIG neutral frosted glass materials (`backdrop-filter: blur(...) saturate(...)`), specular hairline borders, continuous rounded bubbles with corner tails removed, and Apple HIG dark system colors (`#0a84ff`, `#64d2ff`, `#ffd60a`, `#ffffff`).
+3. **Admin Default Theme on App Open**: Admins select `default_theme` (`whatsapp` or `apple_liquid`) in `AdminPanel.tsx` (`PUT /api/admin/settings`). `GET /api/auth/theme` applies this default on app open without showing a theme badge on the sign-in card.
+4. **Per-User Theme Customization**: Users select `App Default`, `WhatsApp Dark`, or `Liquid Glass` inside `UserSettingsModal.tsx` (`PATCH /api/auth/profile` with `preferred_theme`).
+
+## 2. Layout and Core Screens
+
+All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height where full-screen, theme-matched surface colors, and safe-area bottom padding on mobile phones.
 
 1. **Auth View (`AuthView.tsx`)**:
    - Shows the `Chitchat - I am all ears` branding.
@@ -20,7 +29,7 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - On mobile, shows the full-screen WhatsApp chat list (`ChatSidebar.tsx`) with search, mode filters (`All`, `Safe`, `Private`), and a floating green new-chat button.
    - Selecting a chat opens the full-screen `ChatWindow.tsx` with a mobile back arrow (`ArrowLeft`).
    - On desktop (`md:` and up), shows the classic two-pane WhatsApp Web split layout and lets the user hide and show the left sidebar.
-   - Places token usage, image credit quotas, account details, and the locked gender note inside `UserSettingsModal.tsx`.
+   - Places token usage, image credit quotas, account details, theme customization (`App Default`, `WhatsApp Dark`, `Liquid Glass`), and the locked gender note inside `UserSettingsModal.tsx`.
    - Opens `PersonaProfileDrawer.tsx` like WhatsApp Contact Info when the user clicks the AI DP (or name header), showing large DP, About/bio, personality traits, custom DP reset, and mode details.
    - Messages render on the dark doodle wallpaper (`.wa-wallpaper`) with bubble tails, timestamps, blue read ticks (`CheckCheck`), and one-by-one message deletion (`DELETE /api/chats/:id/messages/:messageId` with `ConfirmDialog.tsx`).
    - For under-`18` personalities, blocked text or photo requests show only a Safety Warning banner in chat (`warning` state) with no persona reply bubble.
@@ -38,15 +47,15 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - Lets the user edit **Scenario**, add/remove **Pinned Facts**, and store **Reference Notes**.
 7. **Admin Panel (`AdminPanel.tsx`)**:
    - Accessible only to users with `role = 'admin'`.
-   - Uses the WhatsApp Dark Mode palette (`#0b141a`, `#111b21`, `#202c33`, `#2a3942`, `#00a884`, `#005c4b`, `#e9edef`, `#8696a0`) across all tabs, cards, tables, forms, inputs, and buttons.
-   - Tab 1: **AI API Configs** — create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat (`lmstudio`, `generic_chat`) and Image (`drawthings`, `generic_image`) configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
+   - Adapts across all tabs, cards, tables, forms, inputs, and buttons for both `WhatsApp Dark` and `Liquid Glass` themes.
+   - Tab 1: **AI API Configs & Default Theme** — set the global default theme on app open (`WhatsApp Dark` or `Liquid Glass`), and create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat and Image API configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
    - Tab 2: **AI Personas (`AdminPersonasTab.tsx`)** — list existing personalities, delete any personality (with Yes/No confirmation), fill the form using an optional prompt and Random Dice generator (Text Chat API + Image API), regenerate portrait photos, and save new global personalities.
    - Tab 3: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
    - Tab 4: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
 8. **Delete Confirmation (`ConfirmDialog.tsx`)**:
-   - Uses WhatsApp Dark Mode dialog surfaces (`#202c33`, `#2a3942`, `#e9edef`) and prompts the user with **Yes** or **No** before deleting any API config, custom persona prompt, pinned fact, single message, conversation, or API token.
+   - Uses themed dialog surfaces (`WhatsApp Dark` or `Liquid Glass`) and prompts the user with **Yes** or **No** before deleting any API config, custom persona prompt, pinned fact, single message, conversation, or API token.
 
-## 2. Compact Image Loading Card (`ImageLoadingCard.tsx`)
+## 3. Compact Image Loading Card (`ImageLoadingCard.tsx`)
 
 While waiting for a photo, the chat stream shows a compact WhatsApp-style incoming bubble (`ImageLoadingCard`):
 1. Polls `GET /api/chats/image-progress` every `450ms`.

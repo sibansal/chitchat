@@ -785,4 +785,67 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
 
     await db.close();
   });
+
+  it('supports admin default theme on app open and user per-account theme overrides', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const initialThemeRes = await request(app).get('/api/auth/theme');
+    expect(initialThemeRes.status).toBe(200);
+    expect(initialThemeRes.body.defaultTheme).toBe('whatsapp');
+
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'admin', password: 'admin1234' });
+    const adminToken = adminLogin.body.token as string;
+
+    const alexLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'alex', password: 'user1234' });
+    const alexToken = alexLogin.body.token as string;
+
+    // Regular user cannot update admin default_theme
+    const forbiddenTheme = await request(app)
+      .put('/api/admin/settings')
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ default_theme: 'apple_liquid' });
+    expect(forbiddenTheme.status).toBe(403);
+
+    // Admin sets default theme on app open to Apple Liquid Glass (HIG)
+    const setDefaultRes = await request(app)
+      .put('/api/admin/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ default_theme: 'apple_liquid' });
+    expect(setDefaultRes.status).toBe(200);
+    expect(setDefaultRes.body.settings.default_theme).toBe('apple_liquid');
+
+    const updatedPublicTheme = await request(app).get('/api/auth/theme');
+    expect(updatedPublicTheme.status).toBe(200);
+    expect(updatedPublicTheme.body.defaultTheme).toBe('apple_liquid');
+
+    // User customizes their own preferred theme to WhatsApp Dark
+    const userOverrideRes = await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ preferred_theme: 'whatsapp' });
+    expect(userOverrideRes.status).toBe(200);
+    expect(userOverrideRes.body.user.preferred_theme).toBe('whatsapp');
+
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.defaultTheme).toBe('apple_liquid');
+    expect(meRes.body.user.preferred_theme).toBe('whatsapp');
+
+    // User clears custom override to follow Admin default again
+    const resetThemeRes = await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ preferred_theme: null });
+    expect(resetThemeRes.status).toBe(200);
+    expect(resetThemeRes.body.user.preferred_theme).toBeNull();
+
+    await db.close();
+  });
 });

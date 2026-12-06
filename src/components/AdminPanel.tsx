@@ -5,6 +5,7 @@ import {
   Cpu,
   KeyRound,
   Menu,
+  Palette,
   PanelLeftOpen,
   Plus,
   RefreshCw,
@@ -21,6 +22,7 @@ import type {
   ApiConfigKind,
   ApiProviderType,
   ApiTokenItem,
+  AppTheme,
   ChatMode,
   Gender,
   LmStudioModel,
@@ -31,6 +33,8 @@ import { AdminPersonasTab } from './AdminPersonasTab';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminPanelProps {
+  defaultTheme: AppTheme;
+  onDefaultThemeChanged: (theme: AppTheme) => void;
   onBackToChat: () => void;
   onOpenMobileMenu: () => void;
   desktopSidebarHidden?: boolean;
@@ -136,6 +140,8 @@ const inputCls =
   'w-full px-3 py-2 rounded-xl bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
+  defaultTheme,
+  onDefaultThemeChanged,
   onBackToChat,
   onOpenMobileMenu,
   desktopSidebarHidden,
@@ -143,6 +149,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 }) => {
   const [tab, setTab] = useState<'apis' | 'personas' | 'tokens' | 'users'>('apis');
   const [configs, setConfigs] = useState<AiApiConfig[]>([]);
+  const [savingTheme, setSavingTheme] = useState(false);
+  const [themeMsg, setThemeMsg] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<SaveApiConfigPayload>(emptyConfigForm('chat'));
   const [discoveredModels, setDiscoveredModels] = useState<LmStudioModel[]>([]);
@@ -174,12 +182,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   } | null>(null);
 
   async function loadAll() {
-    const [cRes, uRes, tRes, pRes] = await Promise.all([
+    const [cRes, uRes, tRes, pRes, sRes] = await Promise.all([
       adminApi.listConfigs(),
       adminApi.listUsers(),
       adminApi.getTokensDashboard(),
       personasApi.list(false),
+      adminApi.getSettings(),
     ]);
+    if (sRes.settings.default_theme) {
+      onDefaultThemeChanged(sRes.settings.default_theme);
+    }
     setConfigs(cRes.configs);
     if (cRes.configs.length > 0 && !editingId) {
       const first = cRes.configs[0];
@@ -372,6 +384,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     );
   }
 
+  async function handleSaveDefaultTheme(nextTheme: AppTheme) {
+    setSavingTheme(true);
+    setThemeMsg(null);
+    try {
+      const res = await adminApi.updateSettings({ default_theme: nextTheme });
+      const saved = res.settings.default_theme ?? nextTheme;
+      onDefaultThemeChanged(saved);
+      setThemeMsg(
+        `Default theme on app open set to ${saved === 'apple_liquid' ? 'Liquid Glass' : 'WhatsApp Dark'}.`
+      );
+    } catch (err) {
+      setThemeMsg(err instanceof Error ? err.message : 'Failed to save default theme.');
+    } finally {
+      setSavingTheme(false);
+    }
+  }
+
   return (
     <div className="flex-1 flex flex-col h-full min-w-0 bg-[#0b141a] overflow-hidden">
       <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#2a3942] bg-[#202c33] flex items-center justify-between gap-3">
@@ -419,7 +448,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           { id: 'users', label: 'Users & Guardrails', icon: Users },
         ].map((item) => {
           const Icon = item.icon;
-          return (
+          async function handleSaveDefaultTheme(nextTheme: AppTheme) {
+    setSavingTheme(true);
+    setThemeMsg(null);
+    try {
+      const res = await adminApi.updateSettings({ default_theme: nextTheme });
+      const saved = res.settings.default_theme ?? nextTheme;
+      onDefaultThemeChanged(saved);
+      setThemeMsg(
+        `Default theme on app open set to ${saved === 'apple_liquid' ? 'Liquid Glass' : 'WhatsApp Dark'}.`
+      );
+    } catch (err) {
+      setThemeMsg(err instanceof Error ? err.message : 'Failed to save default theme.');
+    } finally {
+      setSavingTheme(false);
+    }
+  }
+
+  return (
             <button
               key={item.id}
               type="button"
@@ -437,9 +483,48 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         })}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
         {tab === 'apis' && (
-          <div className="max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="max-w-6xl space-y-6">
+            <div className="p-4 rounded-2xl bg-[#111b21] border border-[#2a3942] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#00a884]">
+                  <Palette className="w-4 h-4" />
+                  Default Theme on App Open
+                </div>
+                <p className="text-xs text-[#8696a0] mt-0.5">
+                  Choose which interface greets visitors on app launch unless a user overrides it in Settings.
+                </p>
+                {themeMsg && <p className="text-[11px] text-[#00a884] mt-1">{themeMsg}</p>}
+              </div>
+              <div className="flex gap-2 shrink-0">
+                {(
+                  [
+                    { id: 'whatsapp' as const, label: 'WhatsApp Dark' },
+                    { id: 'apple_liquid' as const, label: 'Liquid Glass' },
+                  ] as const
+                ).map((item) => {
+                  const active = defaultTheme === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={savingTheme}
+                      onClick={() => void handleSaveDefaultTheme(item.id)}
+                      className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition disabled:opacity-60 ${
+                        active
+                          ? 'bg-[#00a884] border-[#00a884] text-[#111b21]'
+                          : 'bg-[#202c33] border-[#2a3942] text-[#e9edef] hover:border-[#3b4a54]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-[#e9edef]">Stored API Configurations</h2>
@@ -466,7 +551,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="space-y-2.5">
                 {configs.map((c) => {
                   const isEditing = editingId === c.id;
-                  return (
+                  async function handleSaveDefaultTheme(nextTheme: AppTheme) {
+    setSavingTheme(true);
+    setThemeMsg(null);
+    try {
+      const res = await adminApi.updateSettings({ default_theme: nextTheme });
+      const saved = res.settings.default_theme ?? nextTheme;
+      onDefaultThemeChanged(saved);
+      setThemeMsg(
+        `Default theme on app open set to ${saved === 'apple_liquid' ? 'Liquid Glass' : 'WhatsApp Dark'}.`
+      );
+    } catch (err) {
+      setThemeMsg(err instanceof Error ? err.message : 'Failed to save default theme.');
+    } finally {
+      setSavingTheme(false);
+    }
+  }
+
+  return (
                     <div
                       key={c.id}
                       onClick={() => selectConfigForEdit(c)}
@@ -920,6 +1022,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               </div>
             </form>
+          </div>
           </div>
         )}
 

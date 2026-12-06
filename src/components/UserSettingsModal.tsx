@@ -1,9 +1,22 @@
-import React from 'react';
-import { Coins, Image as ImageIcon, Lock, LogOut, ShieldCheck, User as UserIcon, X } from 'lucide-react';
-import type { Gender, User } from '../types';
+import React, { useState } from 'react';
+import {
+  Check,
+  Coins,
+  Image as ImageIcon,
+  Lock,
+  LogOut,
+  Palette,
+  ShieldCheck,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import { authApi } from '../api/client';
+import type { AppTheme, Gender, User } from '../types';
 
 interface UserSettingsModalProps {
   user: User;
+  defaultTheme: AppTheme;
+  onUserUpdated: (user: User) => void;
   onClose: () => void;
   onLogout: () => void;
 }
@@ -18,9 +31,31 @@ const GENDER_LABELS: Record<Gender, string> = {
 
 export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   user,
+  defaultTheme,
+  onUserUpdated,
   onClose,
   onLogout,
 }) => {
+  const [savingTheme, setSavingTheme] = useState(false);
+  const [themeError, setThemeError] = useState<string | null>(null);
+
+  const selectedTheme: AppTheme | 'default' = user.preferred_theme ?? 'default';
+
+  async function handleSelectTheme(next: AppTheme | 'default') {
+    if (savingTheme || next === selectedTheme) return;
+    setSavingTheme(true);
+    setThemeError(null);
+    try {
+      const res = await authApi.updateProfile({
+        preferred_theme: next === 'default' ? null : next,
+      });
+      onUserUpdated(res.user);
+    } catch (err) {
+      setThemeError(err instanceof Error ? err.message : 'Could not update theme preference.');
+    } finally {
+      setSavingTheme(false);
+    }
+  }
   const tokenQuota = Math.max(1, user.token_quota);
   const tokenPct = Math.min(100, Math.round((user.tokens_used / tokenQuota) * 100));
   const tokensRemaining = Math.max(0, user.token_quota - user.tokens_used);
@@ -130,6 +165,64 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                 <span>{imagesRemaining.toLocaleString()} credits remaining</span>
               </div>
             </div>
+          </div>
+
+          {/* Theme Customization */}
+          <div className="p-4 rounded-xl bg-[#202c33] border border-[#2a3942] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#00a884]">
+                <Palette className="w-3.5 h-3.5" />
+                Appearance & Theme
+              </span>
+              <span className="text-[11px] text-[#8696a0]">Your account view</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(
+                [
+                  {
+                    value: 'default' as const,
+                    label: 'App Default',
+                    desc:
+                      defaultTheme === 'apple_liquid'
+                        ? 'Follows Liquid Glass'
+                        : 'Follows WhatsApp Dark',
+                  },
+                  {
+                    value: 'whatsapp' as const,
+                    label: 'WhatsApp Dark',
+                    desc: 'Classic dark green bubbles',
+                  },
+                  {
+                    value: 'apple_liquid' as const,
+                    label: 'Liquid Glass',
+                    desc: 'Translucent Apple HIG glass',
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = selectedTheme === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={savingTheme}
+                    onClick={() => void handleSelectTheme(opt.value)}
+                    className={`text-left p-2.5 rounded-xl border transition disabled:opacity-60 ${
+                      active
+                        ? 'bg-[#005c4b] border-[#00a884] text-[#e9edef]'
+                        : 'bg-[#111b21] border-[#2a3942] text-[#aebac1] hover:border-[#3b4a54]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-xs font-semibold text-[#e9edef]">
+                      <span>{opt.label}</span>
+                      {active && <Check className="w-3.5 h-3.5 text-[#00a884]" />}
+                    </div>
+                    <div className="text-[10px] text-[#8696a0] mt-0.5 leading-tight">{opt.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+            {themeError && <p className="text-[11px] text-rose-300">{themeError}</p>}
           </div>
         </div>
 

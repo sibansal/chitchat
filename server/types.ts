@@ -2,6 +2,7 @@ export type Gender = 'woman' | 'man' | 'trans' | 'non_binary' | 'prefer_not_to_s
 export type UserRole = 'user' | 'admin';
 export type ChatMode = 'censored' | 'private';
 export type GuardrailTrigger = 'none' | 'hard_block' | 'playful_deflect';
+export type AppTheme = 'whatsapp' | 'apple_liquid';
 
 export interface UserRecord {
   id: string;
@@ -11,6 +12,7 @@ export interface UserRecord {
   display_name: string;
   gender: Gender;
   role: UserRole;
+  preferred_theme?: AppTheme | null;
   token_quota: number;
   tokens_used: number;
   image_credits_quota: number;
@@ -75,6 +77,7 @@ export interface AiSettings {
   draw_things_height: number;
   default_user_token_quota: number;
   default_image_quota: number;
+  default_theme: AppTheme;
   updated_at: string;
 }
 

@@ -34,6 +34,7 @@ const updateSettingsSchema = z.object({
   draw_things_height: z.number().int().min(256).max(2048).optional(),
   default_user_token_quota: z.number().int().min(1000).max(100000000).optional(),
   default_image_quota: z.number().int().min(0).max(100000).optional(),
+  default_theme: z.enum(['whatsapp', 'apple_liquid']).optional(),
 });
 
 function isValidJsonObjectString(raw: string): boolean {
@@ -464,7 +465,8 @@ export function createAdminRouter(db: DbClient): Router {
         draw_things_height = $11,
         default_user_token_quota = $12,
         default_image_quota = $13,
-        updated_at = $14
+        default_theme = $14,
+        updated_at = $15
       WHERE id = 1`,
       [
         next.lm_studio_url,
@@ -480,9 +482,15 @@ export function createAdminRouter(db: DbClient): Router {
         next.draw_things_height,
         next.default_user_token_quota,
         next.default_image_quota,
+        next.default_theme ?? 'whatsapp',
         next.updated_at,
       ]
     );
+    log.info('Admin updated global settings', {
+      defaultTheme: next.default_theme ?? 'whatsapp',
+      defaultTokenQuota: next.default_user_token_quota,
+      defaultImageQuota: next.default_image_quota,
+    });
 
     // Sync active chat and image configs so legacy settings endpoints stay consistent.
     const activeChat = await resolveApiConfig(db, 'chat').catch(() => null);

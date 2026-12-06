@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Lock, Mail, Sparkles, User as UserIcon } from 'lucide-react';
 import { authApi, setStoredToken } from '../api/client';
-import type { Gender, User } from '../types';
+import type { AppTheme, Gender, User } from '../types';
 
 interface AuthViewProps {
-  onAuthenticated: (user: User) => void;
+  onAuthenticated: (user: User, defaultTheme?: AppTheme) => void;
 }
 
 const GENDER_OPTIONS: Array<{ value: Gender; label: string; hint: string }> = [
@@ -42,7 +42,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
               gender,
             });
       setStoredToken(res.token);
-      onAuthenticated(res.user);
+      onAuthenticated(res.user, res.defaultTheme);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
