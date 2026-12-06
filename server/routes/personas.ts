@@ -4,6 +4,9 @@ import { z } from 'zod';
 import type { DbClient } from '../db/database.js';
 import { createAuthMiddleware, type AuthenticatedRequest } from '../middleware/auth.js';
 import type { Gender, PersonaRecord } from '../types.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('personas-routes');
 
 const createPersonaSchema = z.object({
   name: z.string().trim().min(2).max(48),
@@ -161,6 +164,13 @@ export function createPersonasRouter(db: DbClient): Router {
         req.user!.id,
       ]
     );
+    log.info('Custom persona created', {
+      personaId: id,
+      userId: req.user!.id,
+      name: d.name,
+      age: d.age,
+      gender: d.persona_gender,
+    });
 
     const created = await db.queryOne<PersonaRecord>('SELECT * FROM personalities WHERE id = $1', [id]);
     res.status(201).json({ persona: formatPersona(created!, req.user!.gender, req.user!.id) });

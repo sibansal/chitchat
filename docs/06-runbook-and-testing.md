@@ -32,7 +32,12 @@ This document gives commands to deploy with Docker, seed PostgreSQL, and run tes
    ```bash
    docker compose up -d --build app
    ```
-7. Stop all containers (keep database volume `chitchat_pgdata`; never run `docker compose down -v` on live data):
+7. View live backend `INFO` and `DEBUG` logs (including final crafted Chat and Image prompts):
+   ```bash
+   docker compose logs -f app
+   ```
+   Set `LOG_LEVEL=info` to hide `DEBUG` prompt logs.
+8. Stop all containers (keep database volume `chitchat_pgdata`; never run `docker compose down -v` on live data):
    ```bash
    docker compose down
    ```
@@ -62,7 +67,7 @@ This document gives commands to deploy with Docker, seed PostgreSQL, and run tes
    ```bash
    npm run build
    ```
-6. Run the automated Vitest suite (`app.test.ts`, `guardrails.test.ts`, and `jsonPayload.test.ts`):
+6. Run the automated Vitest suite (`app.test.ts`, `guardrails.test.ts`, `jsonPayload.test.ts`, and `logger.test.ts`):
    ```bash
    npm test
    ```
@@ -83,6 +88,7 @@ Change starter passwords after first login in production. Do not wipe or overwri
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | `PORT` | `3001` | Express server port. |
+| `LOG_LEVEL` | `debug` (`warn` in tests) | Backend log level (`debug`, `info`, `warn`, `error`, `silent`). |
 | `JWT_SECRET` | Dev fallback secret | Secret key for signing session tokens. |
 | `DATABASE_URL` | `postgres://chitchat:chitchat@localhost:5432/chitchat` | PostgreSQL connection URL. |
 | `LM_STUDIO_URL` | `http://localhost:1234` | Initial LM Studio base URL (`host.docker.internal` in Docker). |

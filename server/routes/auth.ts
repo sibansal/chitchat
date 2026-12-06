@@ -11,6 +11,9 @@ import {
 } from '../middleware/auth.js';
 import type { UserRecord } from '../types.js';
 import { createApiTokenSecret, hashPassword, verifyPassword } from '../utils/crypto.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('auth-routes');
 
 const genderEnum = z.enum(['woman', 'man', 'trans', 'non_binary', 'prefer_not_to_say']);
 
@@ -95,6 +98,7 @@ export function createAuthRouter(db: DbClient): Router {
 
     const created = (await getUserById(db, id))!;
     const token = signSessionToken(id);
+    log.info('User registered', { userId: id, username: normalizedUsername, gender });
     res.status(201).json({ token, user: toPublicUser(created) });
   });
 
@@ -112,17 +116,24 @@ export function createAuthRouter(db: DbClient): Router {
     );
 
     if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
+      log.warn('Login failed due to invalid credentials', { identifier: idNorm });
       res.status(401).json({ error: 'Invalid credentials.' });
       return;
     }
 
     if (user.is_active === 0) {
+      log.warn('Login rejected for disabled account', { userId: user.id, username: user.username });
       res.status(403).json({ error: 'Account is disabled by admin.' });
       return;
     }
 
     await clearUserTemporaryPrivateChats(db, user.id);
     const token = signSessionToken(user.id);
+    log.info('User logged in and temporary private messages cleared', {
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+    });
     res.json({ token, user: toPublicUser(user) });
   });
 
@@ -132,6 +143,7 @@ export function createAuthRouter(db: DbClient): Router {
 
   router.post('/logout', requireAuth, async (req: AuthenticatedRequest, res) => {
     await clearUserTemporaryPrivateChats(db, req.user!.id);
+    log.info('User logged out and temporary private messages cleared', { userId: req.user!.id });
     res.json({ ok: true });
   });
 
@@ -144,6 +156,7 @@ export function createAuthRouter(db: DbClient): Router {
 
     const user = req.user!;
     if (parsed.data.gender !== undefined && parsed.data.gender !== user.gender) {
+      log.warn('Blocked locked gender change attempt', { userId: user.id });
       res.status(403).json({ error: 'Gender cannot be changed after signup.' });
       return;
     }

@@ -21,6 +21,9 @@ import { buildOlderTurnsRecap, rememberFactsFromMessage } from '../services/memo
 import { buildSystemPrompt, normalizeMessagesForLlm, parsePinnedFacts } from '../services/promptBuilder.js';
 import { hasChatQuota, hasImageQuota, recordChatUsage, recordImageUsage } from '../services/tokens.js';
 import type { ChatRecord, MessageRecord, PersonaRecord, PublicUser } from '../types.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('chats-routes');
 
 const createChatSchema = z.object({
   persona_id: z.string().min(1),
@@ -236,6 +239,11 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     if (parsed.data.mode === 'private' && (persona.age ?? 24) < 18) {
+      log.warn('Blocked private chat creation for under-18 persona', {
+        userId: req.user!.id,
+        personaId: persona.id,
+        personaAge: persona.age,
+      });
       res.status(403).json({ error: 'Private mode is not allowed for personalities under 18.' });
       return;
     }
@@ -278,6 +286,14 @@ export function createChatsRouter(db: DbClient): Router {
        VALUES ($1, $2, 'assistant', $3, 'none', $4)`,
       [openerId, chatId, persona.opener_message, now]
     );
+
+    log.info('Chat thread created', {
+      chatId,
+      userId: req.user!.id,
+      personaId: persona.id,
+      personaAge: persona.age,
+      mode: parsed.data.mode,
+    });
 
     res.status(201).json({
       chat: {
@@ -355,6 +371,11 @@ export function createChatsRouter(db: DbClient): Router {
     const nextMode = parsed.data.mode ?? chat.mode;
 
     if (nextMode === 'private' && (persona.age ?? 24) < 18) {
+      log.warn('Blocked switching to private mode for under-18 persona', {
+        chatId: chat.id,
+        userId: req.user!.id,
+        personaId: persona.id,
+      });
       res.status(403).json({ error: 'Private mode is not allowed for personalities under 18.' });
       return;
     }
@@ -364,6 +385,10 @@ export function createChatsRouter(db: DbClient): Router {
     if (chat.mode === 'private' && nextMode === 'censored') {
       await db.execute('DELETE FROM messages WHERE chat_id = $1 AND is_private = 1', [chat.id]);
       privateCleared = true;
+      log.info('Cleared temporary private chat messages on mode switch', {
+        chatId: chat.id,
+        userId: req.user!.id,
+      });
     }
 
     await db.execute('UPDATE chats SET title = $1, mode = $2, updated_at = $3 WHERE id = $4', [
@@ -507,6 +532,13 @@ export function createChatsRouter(db: DbClient): Router {
     });
 
     if (!decision.allowed && decision.suppressReply) {
+      log.warn('Blocked minor chat prompt with warning-only response', {
+        chatId: chat.id,
+        userId: user.id,
+        personaId: persona.id,
+        personaAge: persona.age,
+        reason: decision.reason,
+      });
       writeSseEvent(res, 'warning', {
         warning:
           decision.warning ??
@@ -573,6 +605,12 @@ export function createChatsRouter(db: DbClient): Router {
     const photoIntent = detectPhotoIntent(parsed.data.content);
     if (photoIntent.isPhotoRequest && hasImageQuota(user)) {
       const imgApiConfig = await resolveApiConfig(db, 'image');
+      log.info('Auto-detected photo intent from chat message', {
+        chatId: chat.id,
+        userId: user.id,
+        personaId: persona.id,
+        imageConfig: imgApiConfig.name,
+      });
       writeSseEvent(res, 'generating_image', { prompt: photoIntent.extractedPrompt });
       try {
         const photoRes = await generateContextualPhotoAndCaption({
@@ -681,6 +719,11 @@ export function createChatsRouter(db: DbClient): Router {
       });
 
       if (minorChat && containsMinorUnsafeContent(result.fullText)) {
+        log.warn('Suppressed unsafe LLM output for under-18 persona', {
+          chatId: chat.id,
+          userId: user.id,
+          personaId: persona.id,
+        });
         await db.execute('DELETE FROM messages WHERE id = $1', [userMsgId]);
         writeSseEvent(res, 'warning', {
           warning:
@@ -700,6 +743,11 @@ export function createChatsRouter(db: DbClient): Router {
           persona,
         });
         if (!photoCheck.allowed) {
+          log.warn('Suppressed unsafe LLM photo tag for under-18 persona', {
+            chatId: chat.id,
+            userId: user.id,
+            personaId: persona.id,
+          });
           await db.execute('DELETE FROM messages WHERE id = $1', [userMsgId]);
           writeSseEvent(res, 'warning', {
             warning:
@@ -831,6 +879,12 @@ export function createChatsRouter(db: DbClient): Router {
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Chat API request failed.';
+      log.error('Chat completion failed during SSE stream', {
+        chatId: chat.id,
+        userId: user.id,
+        configName: apiConfig.name,
+        error: err,
+      });
       writeSseEvent(res, 'error', {
         error: `${message} Check "${apiConfig.name}" (${apiConfig.base_url}) in Admin Panel.`,
       });
@@ -873,6 +927,12 @@ export function createChatsRouter(db: DbClient): Router {
     });
 
     if (!decision.allowed && decision.suppressReply) {
+      log.warn('Blocked minor image prompt with warning-only response', {
+        chatId: chat.id,
+        userId: user.id,
+        personaId: persona.id,
+        reason: decision.reason,
+      });
       res.json({
         blocked: true,
         suppressReply: true,
@@ -989,6 +1049,12 @@ export function createChatsRouter(db: DbClient): Router {
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Image generation failed.';
+      log.error('Manual chat image generation failed', {
+        chatId: chat.id,
+        userId: user.id,
+        configName: apiConfig.name,
+        error: err,
+      });
       res.status(502).json({
         error: `${message} Check "${apiConfig.name}" (${apiConfig.base_url}) in Admin Panel.`,
       });
@@ -1055,6 +1121,12 @@ export function createChatsRouter(db: DbClient): Router {
 
       const content = extractLlmPhotoTag(result.fullText).cleanedText || result.fullText.trim();
       if (!content || (isMinorPersona(persona) && containsMinorUnsafeContent(content))) {
+        if (content) {
+          log.warn('Blocked unsafe idle self-reply for under-18 persona', {
+            chatId: chat.id,
+            personaId: persona.id,
+          });
+        }
         res.json({ skipped: true, reason: content ? 'guardrail' : 'empty' });
         return;
       }
@@ -1077,6 +1149,12 @@ export function createChatsRouter(db: DbClient): Router {
         completionTokens: result.completionTokens,
       });
 
+      log.info('Sent 30s idle self-reply', {
+        chatId: chat.id,
+        personaId: persona.id,
+        model: result.model,
+      });
+
       res.json({
         skipped: false,
         assistantMessage: {
@@ -1093,7 +1171,8 @@ export function createChatsRouter(db: DbClient): Router {
         },
         tokensUsed: user.tokens_used + result.promptTokens + result.completionTokens,
       });
-    } catch {
+    } catch (err) {
+      log.debug('Skipped idle self-reply due to chat API error', { chatId: chat.id, error: err });
       res.json({ skipped: true, reason: 'offline' });
     }
   });

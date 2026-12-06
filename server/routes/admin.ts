@@ -16,6 +16,9 @@ import { evaluateGuardrail } from '../services/guardrails.js';
 import { fetchChatConfigModels, streamChatCompletion } from '../services/lmstudio.js';
 import type { PersonaRecord, UserRecord } from '../types.js';
 import { createApiTokenSecret } from '../utils/crypto.js';
+import { createLogger } from '../utils/logger.js';
+
+const log = createLogger('admin-routes');
 
 const updateSettingsSchema = z.object({
   lm_studio_url: z.string().trim().url().optional(),
@@ -254,6 +257,13 @@ export function createAdminRouter(db: DbClient): Router {
     );
 
     const created = await getApiConfigById(db, id);
+    log.info('Admin created AI API config', {
+      configId: id,
+      name: data.name,
+      kind: data.kind,
+      provider: data.provider_type,
+      isActive: Boolean(data.is_active),
+    });
     res.status(201).json({ config: created });
   });
 
@@ -351,6 +361,12 @@ export function createAdminRouter(db: DbClient): Router {
     );
 
     const updated = await getApiConfigById(db, existing.id);
+    log.info('Admin updated AI API config', {
+      configId: existing.id,
+      name: updated?.name,
+      kind: nextKind,
+      isActive: nextActive === 1,
+    });
     res.json({ config: updated });
   });
 
@@ -367,8 +383,13 @@ export function createAdminRouter(db: DbClient): Router {
       existing.id,
     ]);
 
-    const updated = await getApiConfigById(db, existing.id);
-    res.json({ config: updated });
+    const activated = await getApiConfigById(db, existing.id);
+    log.info('Admin activated AI API config', {
+      configId: existing.id,
+      name: activated?.name,
+      kind: existing.kind,
+    });
+    res.json({ config: activated });
   });
 
   router.post('/configs/:id/test', async (req, res) => {
@@ -760,6 +781,11 @@ export function createAdminRouter(db: DbClient): Router {
     );
 
     const created = (await getPersonaById(db, id))!;
+    log.info('Admin created global persona', {
+      personaId: created.id,
+      name: created.name,
+      age: created.age,
+    });
     res.status(201).json({
       persona: {
         id: created.id,
@@ -791,6 +817,7 @@ export function createAdminRouter(db: DbClient): Router {
 
     await db.execute('DELETE FROM chats WHERE persona_id = $1', [targetId]);
     await db.execute('DELETE FROM personalities WHERE id = $1', [targetId]);
+    log.info('Admin deleted persona', { personaId: targetId, name: existing.name });
     res.json({ ok: true });
   });
 
@@ -850,6 +877,10 @@ export function createAdminRouter(db: DbClient): Router {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Chat API failed.';
+      log.error('Admin persona generation Chat API failed', {
+        configName: chatApiConfig.name,
+        error: err,
+      });
       res.status(502).json({
         error: `${msg} Check "${chatApiConfig.name}" (${chatApiConfig.base_url}) in Admin Panel.`,
       });

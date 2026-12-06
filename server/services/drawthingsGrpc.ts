@@ -3,7 +3,10 @@ import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import * as flatbuffers from 'flatbuffers';
 import type { AiApiConfig } from '../types.js';
+import { createLogger } from '../utils/logger.js';
 import { decodeDrawThingsBytesToDataUrl } from './drawthingsTensor.js';
+
+const log = createLogger('grpc-image');
 
 export interface LiveImageProgressState {
   supported: boolean;
@@ -86,6 +89,7 @@ export async function checkGrpcImageStatus(apiConfig: AiApiConfig): Promise<{
     client.waitForReady(deadline, (err?: Error) => {
       if (err) {
         client.close();
+        log.warn('gRPC status check failed to connect', { target, error: err.message });
         resolve({ ok: false, error: `Cannot reach gRPC server at ${target}: ${err.message}` });
         return;
       }
@@ -282,12 +286,41 @@ export async function generateGrpcImage(params: {
       }
       echoOverride = echo.override;
       fallbackModel = resolveDrawThingsModel(fallbackModel, echo.files);
+      log.info('Draw Things gRPC Echo resolved model', {
+        target,
+        requestedModel: apiConfig.model.trim(),
+        resolvedModel: fallbackModel,
+        availableFiles: echo.files.length,
+      });
     } catch (echoErr) {
       if (echoErr instanceof Error && echoErr.message.includes('Shared Secret')) {
+        log.warn('Draw Things gRPC missing Shared Secret', { target });
         throw echoErr;
       }
+      log.debug('Draw Things gRPC Echo fell back silently', { target, error: echoErr });
     }
   }
+
+  const startedAt = Date.now();
+  log.info('Sending gRPC GenerateImage request', {
+    configName: apiConfig.name,
+    provider: apiConfig.provider_type,
+    target,
+    model: fallbackModel || apiConfig.name,
+    width: apiConfig.width,
+    height: apiConfig.height,
+    steps: totalSteps,
+  });
+  log.debug('Final crafted gRPC Image Generation prompt', {
+    target,
+    model: fallbackModel || apiConfig.name,
+    width: apiConfig.width,
+    height: apiConfig.height,
+    steps: totalSteps,
+    cfgScale: apiConfig.cfg_scale,
+    prompt,
+    negativePrompt,
+  });
 
   return new Promise((resolve, reject) => {
     let finalImageDataUrl = '';
@@ -396,6 +429,11 @@ export async function generateGrpcImage(params: {
     stream.on('error', (err: Error) => {
       if (userId) activeGrpcProgress.delete(userId);
       client.close();
+      log.error('gRPC image stream failed', {
+        configName: apiConfig.name,
+        target,
+        error: err.message,
+      });
       reject(new Error(`${apiConfig.name} gRPC error: ${err.message}`));
     });
 
@@ -409,9 +447,19 @@ export async function generateGrpcImage(params: {
             finalImageDataUrl = (await resolveChunkToDataUrl(merged)) ?? '';
           }
           if (!finalImageDataUrl) {
+            log.error('gRPC image stream ended without image output', {
+              configName: apiConfig.name,
+              target,
+            });
             reject(new Error(`${apiConfig.name} gRPC stream ended without an image.`));
             return;
           }
+          log.info('gRPC image generation completed', {
+            configName: apiConfig.name,
+            target,
+            model: fallbackModel || apiConfig.name,
+            durationMs: Date.now() - startedAt,
+          });
           resolve({
             imageDataUrl: finalImageDataUrl,
             prompt,

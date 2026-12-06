@@ -24,6 +24,7 @@ services:
       dockerfile: Dockerfile
     container_name: chitchat-db-seed
     environment:
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
       DATABASE_URL: postgres://${POSTGRES_USER:-chitchat}:${POSTGRES_PASSWORD:-chitchat}@postgres:5432/${POSTGRES_DB:-chitchat}
       LM_STUDIO_URL: ${LM_STUDIO_URL:-http://host.docker.internal:1234}
       LM_STUDIO_API_KEY: ${LM_STUDIO_API_KEY:-}
@@ -45,6 +46,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
       JWT_SECRET: ${JWT_SECRET:-chitchat-local-docker-secret}
       DATABASE_URL: postgres://${POSTGRES_USER:-chitchat}:${POSTGRES_PASSWORD:-chitchat}@postgres:5432/${POSTGRES_DB:-chitchat}
       LM_STUDIO_URL: ${LM_STUDIO_URL:-http://host.docker.internal:1234}

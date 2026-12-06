@@ -1,6 +1,9 @@
 import type { AiApiConfig } from '../types.js';
 import { buildApiHeaders, buildEndpointUrl, parseJsonObject } from '../utils/httpConfig.js';
+import { createLogger } from '../utils/logger.js';
 import { sanitizeJsonValue } from '../utils/text.js';
+
+const log = createLogger('chat-api');
 
 export interface LmStudioModelInfo {
   id: string;
@@ -33,6 +36,11 @@ export async function fetchChatConfigModels(apiConfig: AiApiConfig): Promise<{
 }> {
   const baseUrl = normalizeBaseUrl(apiConfig.base_url);
   const headers = buildApiHeaders(apiConfig.api_key, apiConfig.custom_headers_json);
+  log.info('Checking chat API models', {
+    configName: apiConfig.name,
+    provider: apiConfig.provider_type,
+    baseUrl,
+  });
 
   if (apiConfig.provider_type === 'lmstudio') {
     try {
@@ -98,9 +106,14 @@ export async function fetchChatConfigModels(apiConfig: AiApiConfig): Promise<{
       }
     }
 
+    log.warn('Chat API model discovery failed with HTTP error', {
+      configName: apiConfig.name,
+      status: compatRes.status,
+    });
     return { ok: false, models: [], error: `Chat API returned HTTP ${compatRes.status}` };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Connection failed';
+    log.error('Cannot reach Chat API during model check', { baseUrl, error: err });
     return { ok: false, models: [], error: `Cannot reach Chat API at ${baseUrl}: ${msg}` };
   }
 }
@@ -137,6 +150,23 @@ export async function streamChatCompletion(params: {
   }
 
   const sanitizedBody = sanitizeJsonValue(body);
+  const startedAt = Date.now();
+
+  log.info('Sending Chat API completion request', {
+    configName: apiConfig.name,
+    provider: apiConfig.provider_type,
+    endpointUrl,
+    model: modelToUse,
+    messageCount: messages.length,
+    stream: Boolean(sanitizedBody.stream),
+  });
+  log.debug('Final crafted Chat API prompt payload', {
+    endpointUrl,
+    model: sanitizedBody.model,
+    temperature: sanitizedBody.temperature,
+    max_tokens: sanitizedBody.max_tokens,
+    messages: sanitizedBody.messages,
+  });
 
   const res = await fetch(endpointUrl, {
     method: 'POST',
@@ -147,6 +177,12 @@ export async function streamChatCompletion(params: {
 
   if (!res.ok || !res.body) {
     const errText = await res.text().catch(() => '');
+    log.error('Chat API returned non-OK response', {
+      configName: apiConfig.name,
+      endpointUrl,
+      status: res.status,
+      errText,
+    });
     throw new Error(`${apiConfig.name} error (${res.status}): ${errText || res.statusText}`);
   }
 
@@ -229,6 +265,15 @@ export async function streamChatCompletion(params: {
   if (completionTokens === 0) {
     completionTokens = Math.max(1, Math.ceil(fullText.length / 4));
   }
+
+  log.info('Chat API completion finished', {
+    configName: apiConfig.name,
+    model: resolvedModel,
+    promptTokens,
+    completionTokens,
+    replyChars: fullText.length,
+    durationMs: Date.now() - startedAt,
+  });
 
   return {
     fullText,

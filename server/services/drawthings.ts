@@ -8,7 +8,10 @@ import {
 } from './drawthingsGrpc.js';
 import { parsePinnedFacts } from './promptBuilder.js';
 import { buildApiHeaders, buildEndpointUrl, parseJsonObject } from '../utils/httpConfig.js';
+import { createLogger } from '../utils/logger.js';
 import { truncateSafe } from '../utils/text.js';
+
+const log = createLogger('image-api');
 
 function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
@@ -49,15 +52,19 @@ export async function checkImageConfigStatus(apiConfig: AiApiConfig): Promise<{
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok && apiConfig.provider_type === 'drawthings') {
+      log.warn('Draw Things HTTP status returned non-OK', { baseUrl, status: res.status });
       return { ok: false, error: `Image server returned HTTP ${res.status}` };
     }
     if (res.status >= 500) {
+      log.warn('Image server status returned 5xx', { baseUrl, status: res.status });
       return { ok: false, error: `Image server returned HTTP ${res.status}` };
     }
     const info = await res.json().catch(() => ({ status: 'reachable', httpStatus: res.status }));
+    log.info('Image API status check succeeded', { configName: apiConfig.name, baseUrl, status: res.status });
     return { ok: true, info };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Connection failed';
+    log.error('Cannot reach Image API', { configName: apiConfig.name, baseUrl, error: err });
     return { ok: false, error: `Cannot reach Image API at ${baseUrl}: ${msg}` };
   }
 }
@@ -225,6 +232,30 @@ export async function generateConfiguredImage(params: {
       ? 'blurry, low quality, deformed, watermark, nsfw, nude, explicit'
       : 'blurry, low quality, deformed, watermark');
 
+  log.info('Starting image generation', {
+    configName: apiConfig.name,
+    provider: apiConfig.provider_type,
+    mode,
+    personaId: persona?.id,
+    model: apiConfig.model.trim() || apiConfig.name,
+    width: apiConfig.width,
+    height: apiConfig.height,
+    steps: apiConfig.steps,
+  });
+  log.debug('Final crafted Image Generation prompt', {
+    configName: apiConfig.name,
+    provider: apiConfig.provider_type,
+    mode,
+    model: apiConfig.model.trim() || apiConfig.name,
+    size: `${apiConfig.width}x${apiConfig.height}`,
+    steps: apiConfig.steps,
+    cfgScale: apiConfig.cfg_scale,
+    keepFaceSame: shouldKeepFaceSame,
+    usePhiRatio: shouldUsePhiRatio,
+    finalPrompt,
+    finalNegative,
+  });
+
   if (apiConfig.provider_type === 'drawthings_grpc' || apiConfig.provider_type === 'generic_grpc') {
     return generateGrpcImage({
       apiConfig,
@@ -279,6 +310,7 @@ export async function generateConfiguredImage(params: {
           ...customParams,
         };
 
+  const startedAt = Date.now();
   const res = await fetch(endpointUrl, {
     method: 'POST',
     headers,
@@ -287,6 +319,12 @@ export async function generateConfiguredImage(params: {
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
+    log.error('HTTP image API returned error', {
+      configName: apiConfig.name,
+      endpointUrl,
+      status: res.status,
+      errText,
+    });
     throw new Error(`${apiConfig.name} error (${res.status}): ${errText || res.statusText}`);
   }
 
@@ -312,6 +350,7 @@ export async function generateConfiguredImage(params: {
       payload.url;
 
     if (!candidate) {
+      log.error('Image API response contained no image payload', { configName: apiConfig.name });
       throw new Error(`${apiConfig.name} returned no image data.`);
     }
 
@@ -325,6 +364,13 @@ export async function generateConfiguredImage(params: {
       imageDataUrl = `data:image/png;base64,${candidate}`;
     }
   }
+
+  log.info('HTTP image generation completed', {
+    configName: apiConfig.name,
+    model: apiConfig.model.trim() || apiConfig.name,
+    durationMs: Date.now() - startedAt,
+    outputType: contentType || 'json',
+  });
 
   return {
     imageDataUrl,

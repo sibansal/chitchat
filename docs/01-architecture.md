@@ -44,6 +44,7 @@ chitchat/
 │   ├── utils/
 │   │   ├── crypto.ts       # Scrypt password hashing and SHA-256 API token helpers
 │   │   ├── httpConfig.ts   # Custom JSON params, headers, and endpoint URL builder
+│   │   ├── logger.ts       # Structured debug/info/warn/error logger and HTTP middleware
 │   │   └── text.ts         # UTF-16 safe truncation and JSON string sanitization
 │   ├── db/
 │   │   ├── database.ts     # PostgreSQL pool wrapper and schema definition

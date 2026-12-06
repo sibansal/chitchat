@@ -1,5 +1,6 @@
 export const config = {
   port: Number(process.env.PORT ?? 3001),
+  logLevel: process.env.LOG_LEVEL ?? (process.env.VITEST ? 'warn' : 'debug'),
   jwtSecret: process.env.JWT_SECRET ?? 'chitchat-dev-secret-change-in-prod',
   databaseUrl:
     process.env.DATABASE_URL ?? 'postgres://chitchat:chitchat@localhost:5432/chitchat',

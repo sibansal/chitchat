@@ -1,22 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import cors from 'cors';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import { ensureSchema, type DbClient } from './db/database.js';
 import { seedDatabase } from './db/seed.js';
 import { createAdminRouter } from './routes/admin.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createChatsRouter } from './routes/chats.js';
 import { createPersonasRouter } from './routes/personas.js';
+import { createLogger, createRequestLoggerMiddleware } from './utils/logger.js';
+
+const log = createLogger('app');
 
 /** Build the Express app with PostgreSQL client and all API routes. */
 export async function createApp(db: DbClient): Promise<express.Express> {
   await ensureSchema(db);
-  await seedDatabase(db);
+  const seedSummary = await seedDatabase(db);
+  log.info('Database schema verified and seed check finished', seedSummary);
 
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: '10mb' }));
+  app.use(createRequestLoggerMiddleware());
 
   app.get('/api/health', async (_req, res) => {
     try {
@@ -24,6 +29,7 @@ export async function createApp(db: DbClient): Promise<express.Express> {
       res.json({ ok: true, service: 'chitchat', database: 'postgresql', time: new Date().toISOString() });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Database check failed';
+      log.error('Health check database query failed', { error: err });
       res.status(503).json({ ok: false, error: message });
     }
   });
@@ -40,6 +46,17 @@ export async function createApp(db: DbClient): Promise<express.Express> {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    log.error('Unhandled server error', {
+      method: req.method,
+      path: req.originalUrl || req.path,
+      error: err,
+    });
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error.' });
+    }
+  });
 
   return app;
 }

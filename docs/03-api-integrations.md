@@ -33,6 +33,7 @@ Send `POST <base_url><endpoint_path>` (default `/v1/chat/completions`) with:
 - `sanitizeJsonValue` strips unpaired UTF-16 surrogates from outbound strings before `JSON.stringify` runs.
 - `normalizeMessagesForLlm` folds leading `assistant` opener turns into the `system` prompt and merges adjacent same-role turns so Mistral and Jinja templates see strict `user` / `assistant` alternation.
 - Both SSE streams (`text/event-stream`) and single JSON responses (`application/json`) are supported.
+- When `LOG_LEVEL=debug`, `lmstudio.ts` logs the final crafted `messages` payload before `fetch` sends the request.
 
 ## 3. Image APIs (`drawthings`, `drawthings_grpc`, `generic_image`, and `generic_grpc`)
 
@@ -50,6 +51,7 @@ Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Thin
 - If `keep_face_same` is enabled, the prompt adds `persona.face_description` and identity cues, and `generic_image` payloads also include `keep_face_same: true` and `face_reference_base64`.
 - If `use_phi_beauty_ratio` is enabled, the prompt adds `phi 1.618` golden-ratio facial harmony cues.
 - Calls the active Chat API after image creation to generate a short in-character caption message instead of hardcoded `Here you go!`.
+- When `LOG_LEVEL=debug`, `drawthings.ts` and `drawthingsGrpc.ts` log the final crafted `finalPrompt` and negative prompt before sending the HTTP or gRPC request.
 
 ### Live Preview Progress Polling
 - During image generation, the frontend polls `GET /api/chats/image-progress`.
@@ -58,3 +60,11 @@ Send `POST <base_url><endpoint_path>` (default `/sdapi/v1/txt2img` for Draw Thin
 - For HTTP configs, the backend queries `GET <base_url>/sdapi/v1/progress?skip_current_image=false` (`isGrpc: false`).
 - For `drawthings_grpc` and `generic_grpc`, `GET /api/chats/image-progress` returns `isGrpc: true` with blurred `previewDataUrl` frames and `ImageLoadingCard.tsx` shows only a centered semi-transparent circular loader on the blurred image.
 - For HTTP live previews (`isGrpc: false`), `ImageLoadingCard.tsx` shows the progress bar pinned to the top of the blurred image.
+
+## 4. Structured Backend Logging
+
+The backend uses `server/utils/logger.ts` across Express routes, auth middleware, database scripts, Chat APIs, and Image APIs:
+- `LOG_LEVEL` controls output (`debug`, `info`, `warn`, `error`, `silent`). Docker defaults to `debug`, and Vitest defaults to `warn`.
+- `INFO` logs record HTTP requests, authentication events, chat lifecycle, guardrail actions, and AI completion timing.
+- `DEBUG` logs print the final crafted Chat API `messages` array, Image API positive and negative prompts, and health or progress polling.
+- `sanitizeLogMeta` redacts API keys, passwords, and tokens, and replaces `data:image/...;base64` strings with byte-length summaries.
