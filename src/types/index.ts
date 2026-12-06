@@ -148,7 +148,18 @@ export interface AiSettings {
   default_user_token_quota: number;
   default_image_quota: number;
   default_theme?: AppTheme;
+  app_name?: string;
+  app_tagline?: string;
+  app_logo_url?: string;
+  app_favicon_url?: string;
   updated_at: string;
+}
+
+export interface AppBranding {
+  app_name: string;
+  app_tagline: string;
+  app_logo_url: string;
+  app_favicon_url: string;
 }
 
 export interface ApiTokenItem {

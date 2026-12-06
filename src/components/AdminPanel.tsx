@@ -13,6 +13,7 @@ import {
   Shield,
   Sparkles,
   Trash2,
+  Upload,
   Users,
   XCircle,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import type {
   ApiConfigKind,
   ApiProviderType,
   ApiTokenItem,
+  AppBranding,
   AppTheme,
   ChatMode,
   Gender,
@@ -34,7 +36,9 @@ import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminPanelProps {
   defaultTheme: AppTheme;
+  branding: AppBranding;
   onDefaultThemeChanged: (theme: AppTheme) => void;
+  onBrandingChanged: (branding: AppBranding) => void;
   onBackToChat: () => void;
   onOpenMobileMenu: () => void;
   desktopSidebarHidden?: boolean;
@@ -141,7 +145,9 @@ const inputCls =
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   defaultTheme,
+  branding,
   onDefaultThemeChanged,
+  onBrandingChanged,
   onBackToChat,
   onOpenMobileMenu,
   desktopSidebarHidden,
@@ -151,6 +157,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [configs, setConfigs] = useState<AiApiConfig[]>([]);
   const [savingTheme, setSavingTheme] = useState(false);
   const [themeMsg, setThemeMsg] = useState<string | null>(null);
+  const [brandForm, setBrandForm] = useState<AppBranding>(branding);
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [brandMsg, setBrandMsg] = useState<string | null>(null);
+  const [brandErr, setBrandErr] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<SaveApiConfigPayload>(emptyConfigForm('chat'));
   const [discoveredModels, setDiscoveredModels] = useState<LmStudioModel[]>([]);
@@ -192,6 +202,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (sRes.settings.default_theme) {
       onDefaultThemeChanged(sRes.settings.default_theme);
     }
+    const loadedBrand: AppBranding = {
+      app_name: sRes.settings.app_name?.trim() || 'Chitchat',
+      app_tagline: sRes.settings.app_tagline ?? 'I am all ears',
+      app_logo_url: sRes.settings.app_logo_url ?? '',
+      app_favicon_url: sRes.settings.app_favicon_url ?? '',
+    };
+    setBrandForm(loadedBrand);
+    onBrandingChanged(loadedBrand);
     setConfigs(cRes.configs);
     if (cRes.configs.length > 0 && !editingId) {
       const first = cRes.configs[0];
@@ -401,6 +419,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }
 
+  function handleBrandFileUpload(field: 'app_logo_url' | 'app_favicon_url', file?: File | null) {
+    if (!file) return;
+    if (file.size > 1_200_000) {
+      setBrandErr('Image file is too large (max 1.2 MB).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result) {
+        setBrandErr(null);
+        setBrandForm((prev) => ({ ...prev, [field]: result }));
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSaveBranding(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingBrand(true);
+    setBrandMsg(null);
+    setBrandErr(null);
+    try {
+      const payload = {
+        app_name: brandForm.app_name.trim() || 'Chitchat',
+        app_tagline: brandForm.app_tagline.trim(),
+        app_logo_url: brandForm.app_logo_url.trim(),
+        app_favicon_url: brandForm.app_favicon_url.trim(),
+      };
+      const res = await adminApi.updateSettings(payload);
+      const nextBrand: AppBranding = {
+        app_name: res.settings.app_name?.trim() || payload.app_name,
+        app_tagline: res.settings.app_tagline ?? payload.app_tagline,
+        app_logo_url: res.settings.app_logo_url ?? payload.app_logo_url,
+        app_favicon_url: res.settings.app_favicon_url ?? payload.app_favicon_url,
+      };
+      setBrandForm(nextBrand);
+      onBrandingChanged(nextBrand);
+      setBrandMsg('App branding updated.');
+    } catch (err) {
+      setBrandErr(err instanceof Error ? err.message : 'Failed to save branding.');
+    } finally {
+      setSavingBrand(false);
+    }
+  }
+
   return (
     <div className="flex-1 flex flex-col h-full min-w-0 bg-[#0b141a] overflow-hidden">
       <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#2a3942] bg-[#202c33] flex items-center justify-between gap-3">
@@ -465,6 +529,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }
 
+  function handleBrandFileUpload(field: 'app_logo_url' | 'app_favicon_url', file?: File | null) {
+    if (!file) return;
+    if (file.size > 1_200_000) {
+      setBrandErr('Image file is too large (max 1.2 MB).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result) {
+        setBrandErr(null);
+        setBrandForm((prev) => ({ ...prev, [field]: result }));
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSaveBranding(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingBrand(true);
+    setBrandMsg(null);
+    setBrandErr(null);
+    try {
+      const payload = {
+        app_name: brandForm.app_name.trim() || 'Chitchat',
+        app_tagline: brandForm.app_tagline.trim(),
+        app_logo_url: brandForm.app_logo_url.trim(),
+        app_favicon_url: brandForm.app_favicon_url.trim(),
+      };
+      const res = await adminApi.updateSettings(payload);
+      const nextBrand: AppBranding = {
+        app_name: res.settings.app_name?.trim() || payload.app_name,
+        app_tagline: res.settings.app_tagline ?? payload.app_tagline,
+        app_logo_url: res.settings.app_logo_url ?? payload.app_logo_url,
+        app_favicon_url: res.settings.app_favicon_url ?? payload.app_favicon_url,
+      };
+      setBrandForm(nextBrand);
+      onBrandingChanged(nextBrand);
+      setBrandMsg('App branding updated.');
+    } catch (err) {
+      setBrandErr(err instanceof Error ? err.message : 'Failed to save branding.');
+    } finally {
+      setSavingBrand(false);
+    }
+  }
+
   return (
             <button
               key={item.id}
@@ -524,6 +634,156 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
+            <form
+              onSubmit={handleSaveBranding}
+              className="p-4 rounded-2xl bg-[#111b21] border border-[#2a3942] space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#00a884]">
+                    <Sparkles className="w-4 h-4" />
+                    App Branding (Name, Tagline, Logo & Favicon)
+                  </div>
+                  <p className="text-xs text-[#8696a0] mt-0.5">
+                    Customize the browser title, favicon, and logo shown on sign-in, sidebar, and home screen.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingBrand}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21] disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingBrand ? 'Saving...' : 'Save Branding'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[#8696a0] mb-1">App Name</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={60}
+                    value={brandForm.app_name}
+                    onChange={(e) => setBrandForm({ ...brandForm, app_name: e.target.value })}
+                    placeholder="Chitchat"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#8696a0] mb-1">Tagline</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={brandForm.app_tagline}
+                    onChange={(e) => setBrandForm({ ...brandForm, app_tagline: e.target.value })}
+                    placeholder="I am all ears"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <label className="block text-xs text-[#8696a0]">Logo URL or Upload</label>
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-9 rounded-full bg-[#202c33] border border-[#2a3942] flex items-center justify-center overflow-hidden shrink-0">
+                      {brandForm.app_logo_url ? (
+                        <img
+                          src={brandForm.app_logo_url}
+                          alt="Logo preview"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Sparkles className="w-4 h-4 text-[#00a884]" />
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={brandForm.app_logo_url}
+                      onChange={(e) => setBrandForm({ ...brandForm, app_logo_url: e.target.value })}
+                      placeholder="https://... or upload image"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-[11px] font-medium text-[#e9edef] cursor-pointer">
+                      <Upload className="w-3 h-3" />
+                      Upload Logo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleBrandFileUpload('app_logo_url', e.target.files?.[0])}
+                      />
+                    </label>
+                    {brandForm.app_logo_url && (
+                      <button
+                        type="button"
+                        onClick={() => setBrandForm({ ...brandForm, app_logo_url: '' })}
+                        className="px-2.5 py-1 rounded-full bg-[#202c33] text-[11px] text-[#aebac1] hover:text-white"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block text-xs text-[#8696a0]">Favicon URL or Upload</label>
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-9 rounded-lg bg-[#202c33] border border-[#2a3942] flex items-center justify-center overflow-hidden shrink-0">
+                      {brandForm.app_favicon_url ? (
+                        <img
+                          src={brandForm.app_favicon_url}
+                          alt="Favicon preview"
+                          className="w-6 h-6 object-contain"
+                        />
+                      ) : (
+                        <Sparkles className="w-4 h-4 text-[#8696a0]" />
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={brandForm.app_favicon_url}
+                      onChange={(e) =>
+                        setBrandForm({ ...brandForm, app_favicon_url: e.target.value })
+                      }
+                      placeholder="https://.../favicon.ico or upload"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-[11px] font-medium text-[#e9edef] cursor-pointer">
+                      <Upload className="w-3 h-3" />
+                      Upload Favicon
+                      <input
+                        type="file"
+                        accept="image/*,.ico,.svg"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleBrandFileUpload('app_favicon_url', e.target.files?.[0])
+                        }
+                      />
+                    </label>
+                    {brandForm.app_favicon_url && (
+                      <button
+                        type="button"
+                        onClick={() => setBrandForm({ ...brandForm, app_favicon_url: '' })}
+                        className="px-2.5 py-1 rounded-full bg-[#202c33] text-[11px] text-[#aebac1] hover:text-white"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {brandMsg && <p className="text-[11px] text-[#00a884]">{brandMsg}</p>}
+              {brandErr && <p className="text-[11px] text-rose-300">{brandErr}</p>}
+            </form>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
@@ -565,6 +825,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setThemeMsg(err instanceof Error ? err.message : 'Failed to save default theme.');
     } finally {
       setSavingTheme(false);
+    }
+  }
+
+  function handleBrandFileUpload(field: 'app_logo_url' | 'app_favicon_url', file?: File | null) {
+    if (!file) return;
+    if (file.size > 1_200_000) {
+      setBrandErr('Image file is too large (max 1.2 MB).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result) {
+        setBrandErr(null);
+        setBrandForm((prev) => ({ ...prev, [field]: result }));
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSaveBranding(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingBrand(true);
+    setBrandMsg(null);
+    setBrandErr(null);
+    try {
+      const payload = {
+        app_name: brandForm.app_name.trim() || 'Chitchat',
+        app_tagline: brandForm.app_tagline.trim(),
+        app_logo_url: brandForm.app_logo_url.trim(),
+        app_favicon_url: brandForm.app_favicon_url.trim(),
+      };
+      const res = await adminApi.updateSettings(payload);
+      const nextBrand: AppBranding = {
+        app_name: res.settings.app_name?.trim() || payload.app_name,
+        app_tagline: res.settings.app_tagline ?? payload.app_tagline,
+        app_logo_url: res.settings.app_logo_url ?? payload.app_logo_url,
+        app_favicon_url: res.settings.app_favicon_url ?? payload.app_favicon_url,
+      };
+      setBrandForm(nextBrand);
+      onBrandingChanged(nextBrand);
+      setBrandMsg('App branding updated.');
+    } catch (err) {
+      setBrandErr(err instanceof Error ? err.message : 'Failed to save branding.');
+    } finally {
+      setSavingBrand(false);
     }
   }
 

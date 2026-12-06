@@ -846,6 +846,32 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(resetThemeRes.status).toBe(200);
     expect(resetThemeRes.body.user.preferred_theme).toBeNull();
 
+    // Admin customizes app branding (name, tagline, logo, favicon)
+    const brandUpdateRes = await request(app)
+      .put('/api/admin/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        app_name: 'KathaChat',
+        app_tagline: 'Warm stories daily',
+        app_logo_url: 'data:image/png;base64,bG9nbw==',
+        app_favicon_url: 'data:image/png;base64,ZmF2aWNvbg==',
+      });
+    expect(brandUpdateRes.status).toBe(200);
+    expect(brandUpdateRes.body.settings.app_name).toBe('KathaChat');
+
+    const brandingRes = await request(app).get('/api/auth/branding');
+    expect(brandingRes.status).toBe(200);
+    expect(brandingRes.body.branding).toEqual({
+      app_name: 'KathaChat',
+      app_tagline: 'Warm stories daily',
+      app_logo_url: 'data:image/png;base64,bG9nbw==',
+      app_favicon_url: 'data:image/png;base64,ZmF2aWNvbg==',
+    });
+
+    const themeWithBrandRes = await request(app).get('/api/auth/theme');
+    expect(themeWithBrandRes.status).toBe(200);
+    expect(themeWithBrandRes.body.branding.app_name).toBe('KathaChat');
+
     await db.close();
   });
 });

@@ -10,13 +10,14 @@ import {
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
-import type { ChatSummary, User } from '../types';
+import type { AppBranding, ChatSummary, User } from '../types';
 import { getUserPersonaDp, subscribeDpUpdates } from '../utils/dpCache';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PersonaAvatar } from './PersonaAvatar';
 
 interface ChatSidebarProps {
   user: User;
+  branding: AppBranding;
   chats: ChatSummary[];
   activeChatId: string | null;
   activeView: 'chat' | 'admin';
@@ -37,6 +38,7 @@ function formatListTime(iso: string): string {
 
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   user,
+  branding,
   chats,
   activeChatId,
   activeView,
@@ -70,11 +72,24 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
   return (
     <aside className="w-full bg-[#111b21] border-r border-[#2a3942] flex flex-col h-full relative">
-      {/* WhatsApp Top Bar */}
+      {/* Top Bar */}
       <div className="px-4 py-3 bg-[#202c33] flex items-center justify-between gap-2 shrink-0">
-        <div className="min-w-0">
-          <div className="text-base font-bold text-[#e9edef] leading-tight">Chitchat</div>
-          <div className="text-[11px] text-[#8696a0]">I am all ears</div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          {branding.app_logo_url && (
+            <img
+              src={branding.app_logo_url}
+              alt={branding.app_name}
+              className="w-8 h-8 rounded-full object-cover border border-[#2a3942] shrink-0"
+            />
+          )}
+          <div className="min-w-0">
+            <div className="text-base font-bold text-[#e9edef] leading-tight truncate">
+              {branding.app_name}
+            </div>
+            {branding.app_tagline && (
+              <div className="text-[11px] text-[#8696a0] truncate">{branding.app_tagline}</div>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-0.5">

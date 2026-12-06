@@ -35,6 +35,10 @@ const updateSettingsSchema = z.object({
   default_user_token_quota: z.number().int().min(1000).max(100000000).optional(),
   default_image_quota: z.number().int().min(0).max(100000).optional(),
   default_theme: z.enum(['whatsapp', 'apple_liquid']).optional(),
+  app_name: z.string().trim().min(1).max(60).optional(),
+  app_tagline: z.string().trim().max(120).optional(),
+  app_logo_url: z.string().trim().max(2_000_000).optional(),
+  app_favicon_url: z.string().trim().max(2_000_000).optional(),
 });
 
 function isValidJsonObjectString(raw: string): boolean {
@@ -466,7 +470,11 @@ export function createAdminRouter(db: DbClient): Router {
         default_user_token_quota = $12,
         default_image_quota = $13,
         default_theme = $14,
-        updated_at = $15
+        app_name = $15,
+        app_tagline = $16,
+        app_logo_url = $17,
+        app_favicon_url = $18,
+        updated_at = $19
       WHERE id = 1`,
       [
         next.lm_studio_url,
@@ -483,11 +491,19 @@ export function createAdminRouter(db: DbClient): Router {
         next.default_user_token_quota,
         next.default_image_quota,
         next.default_theme ?? 'whatsapp',
+        next.app_name ?? 'Chitchat',
+        next.app_tagline ?? 'I am all ears',
+        next.app_logo_url ?? '',
+        next.app_favicon_url ?? '',
         next.updated_at,
       ]
     );
     log.info('Admin updated global settings', {
       defaultTheme: next.default_theme ?? 'whatsapp',
+      appName: next.app_name ?? 'Chitchat',
+      appTagline: next.app_tagline ?? 'I am all ears',
+      hasCustomLogo: Boolean(next.app_logo_url),
+      hasCustomFavicon: Boolean(next.app_favicon_url),
       defaultTokenQuota: next.default_user_token_quota,
       defaultImageQuota: next.default_image_quota,
     });

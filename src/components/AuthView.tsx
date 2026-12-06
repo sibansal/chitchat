@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Lock, Mail, Sparkles, User as UserIcon } from 'lucide-react';
 import { authApi, setStoredToken } from '../api/client';
-import type { AppTheme, Gender, User } from '../types';
+import type { AppBranding, AppTheme, Gender, User } from '../types';
 
 interface AuthViewProps {
-  onAuthenticated: (user: User, defaultTheme?: AppTheme) => void;
+  branding: AppBranding;
+  onAuthenticated: (user: User, defaultTheme?: AppTheme, branding?: AppBranding) => void;
 }
 
 const GENDER_OPTIONS: Array<{ value: Gender; label: string; hint: string }> = [
@@ -15,7 +16,7 @@ const GENDER_OPTIONS: Array<{ value: Gender; label: string; hint: string }> = [
   { value: 'prefer_not_to_say', label: 'Prefer not to say', hint: 'Shows all personalities' },
 ];
 
-export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
+export const AuthView: React.FC<AuthViewProps> = ({ branding, onAuthenticated }) => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState('');
@@ -42,7 +43,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
               gender,
             });
       setStoredToken(res.token);
-      onAuthenticated(res.user, res.defaultTheme);
+      onAuthenticated(res.user, res.defaultTheme, res.branding);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
@@ -54,12 +55,24 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
     <div className="min-h-[100dvh] bg-[#0b141a] wa-wallpaper flex items-center justify-center p-4 relative overflow-hidden">
       <div className="w-full max-w-md bg-[#111b21] border border-[#2a3942] rounded-2xl shadow-2xl p-6 sm:p-8 relative z-10">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-full bg-[#00a884] flex items-center justify-center shadow-lg">
-            <Sparkles className="w-6 h-6 text-[#111b21]" />
+          <div className="w-11 h-11 rounded-full bg-[#00a884] flex items-center justify-center shadow-lg overflow-hidden shrink-0">
+            {branding.app_logo_url ? (
+              <img
+                src={branding.app_logo_url}
+                alt={branding.app_name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Sparkles className="w-6 h-6 text-[#111b21]" />
+            )}
           </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#e9edef]">Chitchat</h1>
-            <p className="text-xs text-[#8696a0]">I am all ears</p>
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-[#e9edef] truncate">
+              {branding.app_name}
+            </h1>
+            {branding.app_tagline && (
+              <p className="text-xs text-[#8696a0] truncate">{branding.app_tagline}</p>
+            )}
           </div>
         </div>
 

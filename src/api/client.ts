@@ -3,6 +3,7 @@ import type {
   AiApiConfig,
   AiSettings,
   ApiTokenItem,
+  AppBranding,
   AppTheme,
   ChatContext,
   ChatMessage,
@@ -51,7 +52,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const authApi = {
   getTheme() {
-    return apiFetch<{ defaultTheme: AppTheme }>('/api/auth/theme');
+    return apiFetch<{ defaultTheme: AppTheme; branding?: AppBranding }>('/api/auth/theme');
   },
   register(payload: {
     username: string;
@@ -60,19 +61,31 @@ export const authApi = {
     display_name: string;
     gender: Gender;
   }) {
-    return apiFetch<{ token: string; user: User; defaultTheme?: AppTheme }>('/api/auth/register', {
+    return apiFetch<{
+      token: string;
+      user: User;
+      defaultTheme?: AppTheme;
+      branding?: AppBranding;
+    }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
   login(identifier: string, password: string) {
-    return apiFetch<{ token: string; user: User; defaultTheme?: AppTheme }>('/api/auth/login', {
+    return apiFetch<{
+      token: string;
+      user: User;
+      defaultTheme?: AppTheme;
+      branding?: AppBranding;
+    }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ identifier, password }),
     });
   },
   me() {
-    return apiFetch<{ user: User; defaultTheme?: AppTheme }>('/api/auth/me');
+    return apiFetch<{ user: User; defaultTheme?: AppTheme; branding?: AppBranding }>(
+      '/api/auth/me'
+    );
   },
   updateProfile(payload: {
     display_name?: string;

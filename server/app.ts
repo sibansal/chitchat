@@ -21,6 +21,7 @@ export async function createApp(db: DbClient): Promise<express.Express> {
   log.info('Database schema verified and seed check finished', {
     ...seedSummary,
     defaultTheme: settings.default_theme ?? 'whatsapp',
+    appName: settings.app_name ?? 'Chitchat',
   });
 
   const app = express();

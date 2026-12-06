@@ -9,11 +9,20 @@ import {
   toPublicUser,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
-import type { UserRecord } from '../types.js';
+import type { AiSettings, AppBranding, UserRecord } from '../types.js';
 import { createApiTokenSecret, hashPassword, verifyPassword } from '../utils/crypto.js';
 import { createLogger } from '../utils/logger.js';
 
 const log = createLogger('auth-routes');
+
+function formatBranding(settings: AiSettings): AppBranding {
+  return {
+    app_name: settings.app_name?.trim() || 'Chitchat',
+    app_tagline: settings.app_tagline ?? 'I am all ears',
+    app_logo_url: settings.app_logo_url ?? '',
+    app_favicon_url: settings.app_favicon_url ?? '',
+  };
+}
 
 const genderEnum = z.enum(['woman', 'man', 'trans', 'non_binary', 'prefer_not_to_say']);
 const themeEnum = z.enum(['whatsapp', 'apple_liquid']);
@@ -58,8 +67,20 @@ export function createAuthRouter(db: DbClient): Router {
   router.get('/theme', async (_req, res) => {
     const settings = await getAiSettings(db);
     const defaultTheme = settings.default_theme ?? 'whatsapp';
-    log.debug('Served default theme on app open', { defaultTheme });
-    res.json({ defaultTheme });
+    const branding = formatBranding(settings);
+    log.debug('Served default theme and branding on app open', {
+      defaultTheme,
+      appName: branding.app_name,
+    });
+    res.json({ defaultTheme, branding });
+  });
+
+  router.get('/branding', async (_req, res) => {
+    const settings = await getAiSettings(db);
+    res.json({
+      defaultTheme: settings.default_theme ?? 'whatsapp',
+      branding: formatBranding(settings),
+    });
   });
 
   router.post('/register', async (req, res) => {
@@ -117,6 +138,7 @@ export function createAuthRouter(db: DbClient): Router {
       token,
       user: toPublicUser(created),
       defaultTheme: settings.default_theme ?? 'whatsapp',
+      branding: formatBranding(settings),
     });
   });
 
@@ -159,6 +181,7 @@ export function createAuthRouter(db: DbClient): Router {
       token,
       user: toPublicUser(user),
       defaultTheme: settings.default_theme ?? 'whatsapp',
+      branding: formatBranding(settings),
     });
   });
 
@@ -167,6 +190,7 @@ export function createAuthRouter(db: DbClient): Router {
     res.json({
       user: req.user,
       defaultTheme: settings.default_theme ?? 'whatsapp',
+      branding: formatBranding(settings),
     });
   });
 

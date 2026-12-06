@@ -96,6 +96,10 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `default_user_token_quota` (INTEGER): Default `100000`.
 - `default_image_quota` (INTEGER): Default `50`.
 - `default_theme` (TEXT): Default UI theme on app open (`whatsapp` or `apple_liquid`, default `whatsapp`).
+- `app_name` (TEXT): Custom application name shown in title, auth screen, and sidebar (default `Chitchat`).
+- `app_tagline` (TEXT): Custom tagline text (default `I am all ears`).
+- `app_logo_url` (TEXT): Custom logo URL or Base64 image data URL.
+- `app_favicon_url` (TEXT): Custom favicon URL or Base64 image data URL.
 - `updated_at` (TEXT): ISO timestamp.
 
 ### `personalities`

@@ -10,13 +10,14 @@ ChitChat renders every screen, sidebar, modal, drawer, chat bubble, and Admin Pa
 2. **`apple_liquid` (`Liquid Glass`)**: Spatial obsidian canvas with ambient light refractions, Apple HIG neutral frosted glass materials (`backdrop-filter: blur(...) saturate(...)`), specular hairline borders, continuous rounded bubbles with corner tails removed, and Apple HIG dark system colors (`#0a84ff`, `#64d2ff`, `#ffd60a`, `#ffffff`).
 3. **Admin Default Theme on App Open**: Admins select `default_theme` (`whatsapp` or `apple_liquid`) in `AdminPanel.tsx` (`PUT /api/admin/settings`). `GET /api/auth/theme` applies this default on app open without showing a theme badge on the sign-in card.
 4. **Per-User Theme Customization**: Users select `App Default`, `WhatsApp Dark`, or `Liquid Glass` inside `UserSettingsModal.tsx` (`PATCH /api/auth/profile` with `preferred_theme`).
+5. **Custom App Branding**: Admins configure `app_name`, `app_tagline`, `app_logo_url`, and `app_favicon_url` via URL or image upload in `AdminPanel.tsx`. `App.tsx`, `AuthView.tsx`, `ChatSidebar.tsx`, `document.title`, and `<link rel="icon">` update immediately.
 
 ## 2. Layout and Core Screens
 
 All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height where full-screen, theme-matched surface colors, and safe-area bottom padding on mobile phones.
 
 1. **Auth View (`AuthView.tsx`)**:
-   - Shows the `Chitchat - I am all ears` branding.
+   - Shows the configured app branding (`app_name`, `app_tagline`, and custom `app_logo_url` or default icon).
    - Supports Sign In and Sign Up tabs without demo login buttons.
    - Sign Up asks for display name, username, email, password, and **gender**, with a clear note that gender cannot be changed after signup (`PATCH /api/auth/profile` returns HTTP `403` on gender change).
 2. **Persona Picker (`PersonaPicker.tsx`)**:
@@ -48,7 +49,7 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
 7. **Admin Panel (`AdminPanel.tsx`)**:
    - Accessible only to users with `role = 'admin'`.
    - Adapts across all tabs, cards, tables, forms, inputs, and buttons for both `WhatsApp Dark` and `Liquid Glass` themes.
-   - Tab 1: **AI API Configs & Default Theme** — set the global default theme on app open (`WhatsApp Dark` or `Liquid Glass`), and create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat and Image API configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
+   - Tab 1: **AI API Configs, Default Theme & App Branding** — set the global default theme on app open (`WhatsApp Dark` or `Liquid Glass`), customize app name, tagline, logo, and favicon, and create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat and Image API configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
    - Tab 2: **AI Personas (`AdminPersonasTab.tsx`)** — list existing personalities, delete any personality (with Yes/No confirmation), fill the form using an optional prompt and Random Dice generator (Text Chat API + Image API), regenerate portrait photos, and save new global personalities.
    - Tab 3: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
    - Tab 4: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.

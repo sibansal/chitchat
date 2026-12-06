@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS ai_settings (
   default_user_token_quota INTEGER NOT NULL DEFAULT 100000,
   default_image_quota INTEGER NOT NULL DEFAULT 50,
   default_theme TEXT NOT NULL DEFAULT 'whatsapp',
+  app_name TEXT NOT NULL DEFAULT 'Chitchat',
+  app_tagline TEXT NOT NULL DEFAULT 'I am all ears',
+  app_logo_url TEXT NOT NULL DEFAULT '',
+  app_favicon_url TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 

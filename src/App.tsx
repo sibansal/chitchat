@@ -7,9 +7,17 @@ import { ChatSidebar } from './components/ChatSidebar';
 import { ChatWindow } from './components/ChatWindow';
 import { PersonaPicker } from './components/PersonaPicker';
 import { UserSettingsModal } from './components/UserSettingsModal';
-import type { AppTheme, ChatSummary, User } from './types';
+import type { AppBranding, AppTheme, ChatSummary, User } from './types';
 
 const THEME_CACHE_KEY = 'chitchat_theme';
+const BRANDING_CACHE_KEY = 'chitchat_branding';
+
+const DEFAULT_BRANDING: AppBranding = {
+  app_name: 'Chitchat',
+  app_tagline: 'I am all ears',
+  app_logo_url: '',
+  app_favicon_url: '',
+};
 
 function readCachedTheme(): AppTheme {
   if (typeof window === 'undefined') return 'whatsapp';
@@ -17,9 +25,27 @@ function readCachedTheme(): AppTheme {
   return stored === 'apple_liquid' ? 'apple_liquid' : 'whatsapp';
 }
 
+function readCachedBranding(): AppBranding {
+  if (typeof window === 'undefined') return DEFAULT_BRANDING;
+  try {
+    const raw = window.localStorage.getItem(BRANDING_CACHE_KEY);
+    if (!raw) return DEFAULT_BRANDING;
+    const parsed = JSON.parse(raw) as Partial<AppBranding>;
+    return {
+      app_name: parsed.app_name?.trim() || 'Chitchat',
+      app_tagline: parsed.app_tagline ?? 'I am all ears',
+      app_logo_url: parsed.app_logo_url ?? '',
+      app_favicon_url: parsed.app_favicon_url ?? '',
+    };
+  } catch {
+    return DEFAULT_BRANDING;
+  }
+}
+
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [defaultTheme, setDefaultTheme] = useState<AppTheme>(readCachedTheme);
+  const [branding, setBranding] = useState<AppBranding>(readCachedBranding);
   const [authChecking, setAuthChecking] = useState(true);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -40,11 +66,41 @@ export function App() {
   }, [effectiveTheme]);
 
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const cleanName = branding.app_name.trim() || 'Chitchat';
+      const cleanTag = branding.app_tagline.trim();
+      document.title = cleanTag ? `${cleanName} - ${cleanTag}` : cleanName;
+
+      let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (branding.app_favicon_url.trim()) {
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'icon';
+          document.head.appendChild(link);
+        }
+        link.href = branding.app_favicon_url.trim();
+      } else if (link) {
+        link.remove();
+      }
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify(branding));
+      } catch {
+        // Ignore storage quota errors for large custom assets.
+      }
+    }
+  }, [branding]);
+
+  useEffect(() => {
     authApi
       .getTheme()
       .then((res) => {
         if (res.defaultTheme === 'whatsapp' || res.defaultTheme === 'apple_liquid') {
           setDefaultTheme(res.defaultTheme);
+        }
+        if (res.branding) {
+          setBranding(res.branding);
         }
       })
       .catch(() => {});
@@ -59,6 +115,7 @@ export function App() {
       .then((res) => {
         setUser(res.user);
         if (res.defaultTheme) setDefaultTheme(res.defaultTheme);
+        if (res.branding) setBranding(res.branding);
       })
       .catch(() => setStoredToken(null))
       .finally(() => setAuthChecking(false));
@@ -109,7 +166,7 @@ export function App() {
   if (authChecking) {
     return (
       <div className="min-h-[100dvh] bg-[#0b141a] flex items-center justify-center text-sm text-[#8696a0]">
-        Loading Chitchat...
+        Loading {branding.app_name}...
       </div>
     );
   }
@@ -117,9 +174,11 @@ export function App() {
   if (!user) {
     return (
       <AuthView
-        onAuthenticated={(u, nextDefaultTheme) => {
+        branding={branding}
+        onAuthenticated={(u, nextDefaultTheme, nextBranding) => {
           setUser(u);
           if (nextDefaultTheme) setDefaultTheme(nextDefaultTheme);
+          if (nextBranding) setBranding(nextBranding);
         }}
       />
     );
@@ -137,6 +196,7 @@ export function App() {
       >
         <ChatSidebar
           user={user}
+          branding={branding}
           chats={chats}
           activeChatId={activeChatId}
           activeView={activeView}
@@ -161,7 +221,9 @@ export function App() {
         {activeView === 'admin' && user.role === 'admin' ? (
           <AdminPanel
             defaultTheme={defaultTheme}
+            branding={branding}
             onDefaultThemeChanged={(nextTheme) => setDefaultTheme(nextTheme)}
+            onBrandingChanged={(nextBranding) => setBranding(nextBranding)}
             onBackToChat={() => setActiveView('chat')}
             onOpenMobileMenu={() => setActiveView('chat')}
             desktopSidebarHidden={desktopSidebarHidden}
@@ -209,13 +271,22 @@ export function App() {
               </button>
             )}
             <div className="max-w-md space-y-5">
-              <div className="w-20 h-20 mx-auto rounded-full bg-[#2a3942] border border-[#3b4a54] flex items-center justify-center shadow-lg">
-                <MessageSquarePlus className="w-9 h-9 text-[#00a884]" />
+              <div className="w-20 h-20 mx-auto rounded-full bg-[#2a3942] border border-[#3b4a54] flex items-center justify-center shadow-lg overflow-hidden">
+                {branding.app_logo_url ? (
+                  <img
+                    src={branding.app_logo_url}
+                    alt={branding.app_name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <MessageSquarePlus className="w-9 h-9 text-[#00a884]" />
+                )}
               </div>
               <div>
-                <h1 className="text-2xl font-light text-[#e9edef]">Chitchat</h1>
+                <h1 className="text-2xl font-light text-[#e9edef]">{branding.app_name}</h1>
                 <p className="text-sm text-[#8696a0] mt-2 leading-relaxed">
-                  I am all ears. Select a conversation on the left or start a new chat with a persona matched to your profile.
+                  {branding.app_tagline ? `${branding.app_tagline}. ` : ''}
+                  Select a conversation on the left or start a new chat with a persona matched to your profile.
                 </p>
               </div>
               <button
