@@ -107,6 +107,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `created_by_user_id` (TEXT FK -> `users.id`): Creator user ID for custom personas, or NULL for system personas.
 - `accent_color` (TEXT): Hex color for UI styling.
 - `persona_gender` (TEXT): `woman`, `man`, `trans`, or `non_binary`.
+- `age` (INTEGER): Character age (`13` to `120`, default `24`; private mode disabled under `18`).
 - `target_user_genders` (TEXT): JSON array of recommended user genders.
 - `traits_json` (TEXT): JSON array of personality tags.
 - `system_prompt` (TEXT): Human-like conversational instructions.
@@ -137,6 +138,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `image_data_url` (TEXT): Base64 PNG data URL if the message includes an image.
 - `image_prompt` (TEXT): Prompt sent to Draw Things.
 - `guardrail_triggered` (TEXT): `none`, `hard_block`, or `playful_deflect`.
+- `is_private` (INTEGER): `1` for temporary private session messages (deleted on mode switch or exit), `0` otherwise.
 - `prompt_tokens` (INTEGER): Input token count.
 - `completion_tokens` (INTEGER): Output token count.
 - `created_at` (TEXT): ISO timestamp.

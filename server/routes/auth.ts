@@ -36,6 +36,16 @@ const createTokenSchema = z.object({
   name: z.string().trim().min(1).max(60),
 });
 
+async function clearUserTemporaryPrivateChats(db: DbClient, userId: string): Promise<void> {
+  await db.execute(
+    'DELETE FROM messages WHERE is_private = 1 AND chat_id IN (SELECT id FROM chats WHERE user_id = $1)',
+    [userId]
+  );
+  await db.execute("UPDATE chats SET mode = 'censored' WHERE user_id = $1 AND mode = 'private'", [
+    userId,
+  ]);
+}
+
 export function createAuthRouter(db: DbClient): Router {
   const router = Router();
   const { requireAuth } = createAuthMiddleware(db);
@@ -111,12 +121,18 @@ export function createAuthRouter(db: DbClient): Router {
       return;
     }
 
+    await clearUserTemporaryPrivateChats(db, user.id);
     const token = signSessionToken(user.id);
     res.json({ token, user: toPublicUser(user) });
   });
 
-  router.get('/me', requireAuth, (req: AuthenticatedRequest, res) => {
+  router.get('/me', requireAuth, async (req: AuthenticatedRequest, res) => {
     res.json({ user: req.user });
+  });
+
+  router.post('/logout', requireAuth, async (req: AuthenticatedRequest, res) => {
+    await clearUserTemporaryPrivateChats(db, req.user!.id);
+    res.json({ ok: true });
   });
 
   router.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {

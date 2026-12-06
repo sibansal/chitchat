@@ -69,6 +69,7 @@ export const POSTGRES_SCHEMA_SQL = `
     face_description TEXT NOT NULL DEFAULT '',
     accent_color TEXT NOT NULL,
     persona_gender TEXT NOT NULL,
+    age INTEGER NOT NULL DEFAULT 24,
     target_user_genders TEXT NOT NULL,
     traits_json TEXT NOT NULL,
     system_prompt TEXT NOT NULL,
@@ -103,6 +104,7 @@ export const POSTGRES_SCHEMA_SQL = `
     image_data_url TEXT,
     image_prompt TEXT,
     guardrail_triggered TEXT NOT NULL DEFAULT 'none',
+    is_private INTEGER NOT NULL DEFAULT 0,
     prompt_tokens INTEGER NOT NULL DEFAULT 0,
     completion_tokens INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
@@ -192,6 +194,8 @@ export async function ensureSchema(db: DbClient): Promise<void> {
   await db.exec("ALTER TABLE personalities ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';");
   await db.exec("ALTER TABLE personalities ADD COLUMN IF NOT EXISTS face_description TEXT NOT NULL DEFAULT '';");
   await db.exec('ALTER TABLE personalities ADD COLUMN IF NOT EXISTS created_by_user_id TEXT REFERENCES users(id) ON DELETE CASCADE;');
+  await db.exec('ALTER TABLE personalities ADD COLUMN IF NOT EXISTS age INTEGER NOT NULL DEFAULT 24;');
+  await db.exec('ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_private INTEGER NOT NULL DEFAULT 0;');
   await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS negative_prompt_safe TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs, nsfw, nude, explicit';");
   await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS negative_prompt_private TEXT NOT NULL DEFAULT 'blurry, low quality, deformed, watermark, extra limbs';");
   await db.exec("ALTER TABLE ai_api_configs ADD COLUMN IF NOT EXISTS prompt_append_safe TEXT NOT NULL DEFAULT '';");

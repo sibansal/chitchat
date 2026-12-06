@@ -8,6 +8,7 @@ import type { Gender, PersonaRecord } from '../types.js';
 const createPersonaSchema = z.object({
   name: z.string().trim().min(2).max(48),
   persona_gender: z.enum(['woman', 'man', 'trans', 'non_binary']),
+  age: z.number().int().min(13).max(120).default(24),
   tagline: z.string().trim().min(2).max(100),
   bio: z.string().trim().min(4).max(600),
   traits: z.array(z.string().trim().min(1).max(24)).max(6).default([]),
@@ -43,6 +44,7 @@ function formatPersona(row: PersonaRecord, userGender: Gender, userId: string) {
     avatar_url: row.avatar_url,
     accent_color: row.accent_color,
     persona_gender: row.persona_gender,
+    age: row.age ?? 24,
     target_user_genders: targetGenders,
     traits,
     opener_message: row.opener_message,
@@ -129,9 +131,9 @@ export function createPersonasRouter(db: DbClient): Router {
     await db.execute(
       `INSERT INTO personalities (
         id, name, tagline, bio, avatar_emoji, avatar_url, face_description, accent_color,
-        persona_gender, target_user_genders, traits_json,
+        persona_gender, age, target_user_genders, traits_json,
         system_prompt, opener_message, playful_deflections_json, created_by_user_id
-      ) VALUES ($1, $2, $3, $4, $5, '', $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+      ) VALUES ($1, $2, $3, $4, $5, '', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         id,
         d.name,
@@ -141,6 +143,7 @@ export function createPersonasRouter(db: DbClient): Router {
         d.face_description,
         d.accent_color,
         d.persona_gender,
+        d.age,
         JSON.stringify(targetGenders),
         JSON.stringify(traits),
         systemPrompt,

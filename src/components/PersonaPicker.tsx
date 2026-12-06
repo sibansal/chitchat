@@ -53,6 +53,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   const [createMode, setCreateMode] = useState(false);
   const [newName, setNewName] = useState('');
   const [newGender, setNewGender] = useState<'woman' | 'man' | 'trans' | 'non_binary'>('woman');
+  const [newAge, setNewAge] = useState(24);
   const [newTagline, setNewTagline] = useState('');
   const [newBio, setNewBio] = useState('');
   const [newTraits, setNewTraits] = useState('');
@@ -62,6 +63,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   const [newColor, setNewColor] = useState('#00a884');
   const [submittingCustom, setSubmittingCustom] = useState(false);
   const [confirmDeletePersona, setConfirmDeletePersona] = useState<Persona | null>(null);
+  const [pendingPrivatePersona, setPendingPrivatePersona] = useState<Persona | null>(null);
 
   const existingChatByPersona = new Map<string, ChatSummary>();
   for (const chat of existingChats) {
@@ -88,20 +90,14 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
     loadPersonas().catch(() => {});
   }, [userGender, showAll]);
 
-  async function startWithPersona(persona: Persona) {
-    const existing = existingChatByPersona.get(persona.id);
-    if (existing) {
-      onChatCreated(existing);
-      return;
-    }
-
+  async function createChatForPersona(persona: Persona, targetMode: ChatMode) {
     setCreatingId(persona.id);
     setError(null);
     try {
       const res = await chatsApi.create({
         persona_id: persona.id,
-        mode,
-        title: `${persona.name}${mode === 'private' ? ' (Private)' : ''}`,
+        mode: targetMode,
+        title: `${persona.name}${targetMode === 'private' ? ' (Private)' : ''}`,
         scenario: scenario.trim() || undefined,
       });
       onChatCreated(res.chat);
@@ -110,6 +106,28 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
     } finally {
       setCreatingId(null);
     }
+  }
+
+  async function startWithPersona(persona: Persona) {
+    const existing = existingChatByPersona.get(persona.id);
+    if (existing) {
+      onChatCreated(existing);
+      return;
+    }
+
+    if (mode === 'private' && (persona.age ?? 24) < 18) {
+      setError(`${persona.name} is under 18. Private mode is disabled; starting in Safe mode.`);
+      setMode('censored');
+      await createChatForPersona(persona, 'censored');
+      return;
+    }
+
+    if (mode === 'private') {
+      setPendingPrivatePersona(persona);
+      return;
+    }
+
+    await createChatForPersona(persona, mode);
   }
 
   async function pickRandomPersona() {
@@ -142,6 +160,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
       await personasApi.create({
         name: newName.trim(),
         persona_gender: newGender,
+        age: Math.max(13, Math.min(120, Math.round(newAge || 24))),
         tagline: newTagline.trim(),
         bio: newBio.trim(),
         traits,
@@ -153,6 +172,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
 
       setCreateMode(false);
       setNewName('');
+      setNewAge(24);
       setNewTagline('');
       setNewBio('');
       setNewTraits('');
@@ -234,7 +254,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
             onSubmit={handleCreateCustom}
             className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs text-[#aebac1] mb-1">Name</label>
                 <input
@@ -261,6 +281,20 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                   <option value="trans">Trans</option>
                   <option value="non_binary">Non-binary</option>
                 </select>
+              </div>
+              <div>
+                <label className="block text-xs text-[#aebac1] mb-1">
+                  Age {newAge < 18 ? '(Safe only)' : ''}
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={13}
+                  max={120}
+                  value={newAge}
+                  onChange={(e) => setNewAge(Number(e.target.value))}
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] focus:outline-none focus:border-[#00a884]"
+                />
               </div>
             </div>
 
@@ -466,11 +500,21 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                               roundedClass="rounded-full"
                             />
                             <div className="min-w-0">
-                              <h3 className="text-sm font-bold text-[#e9edef] truncate">{p.name}</h3>
+                              <h3 className="text-sm font-bold text-[#e9edef] truncate">
+                                {p.name}{' '}
+                                <span className="text-[11px] font-normal text-[#8696a0]">
+                                  ({p.age}y)
+                                </span>
+                              </h3>
                               <p className="text-[11px] text-[#8696a0] leading-snug">{p.tagline}</p>
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0">
+                            {p.age < 18 && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300">
+                                Safe only (&lt;18)
+                              </span>
+                            )}
                             {existingChat && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2a3942] text-[#e9edef]">
                                 Existing chat
@@ -558,6 +602,21 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
             void handleDeleteCustom(id);
           }}
           onCancel={() => setConfirmDeletePersona(null)}
+        />
+      )}
+
+      {pendingPrivatePersona && (
+        <ConfirmDialog
+          title="Start Temporary Private Chat?"
+          message={`Private chat sessions with ${pendingPrivatePersona.name} are temporary. All private messages will be deleted when you exit, switch back to Safe mode, or sign out.`}
+          confirmLabel="Yes, Enter Private"
+          cancelLabel="Cancel"
+          onConfirm={() => {
+            const target = pendingPrivatePersona;
+            setPendingPrivatePersona(null);
+            void createChatForPersona(target, 'private');
+          }}
+          onCancel={() => setPendingPrivatePersona(null)}
         />
       )}
     </div>

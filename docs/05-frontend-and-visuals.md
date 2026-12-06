@@ -15,7 +15,7 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - Shows India-based personas with circular portrait photos (`PersonaAvatar.tsx`), matched by gender (`man` -> women, `woman` -> men, `trans` -> men) plus custom user personas.
    - Prevents duplicate chats with the same AI (`POST /api/chats` returns the previous chat, and the picker redirects straight to it).
    - Includes a **Create** form for custom personalities, a **Show Anyone** toggle, a **Reset DP** action, and a **Random** button.
-   - Lets the user choose `Safe` (`censored`) or `Private` mode before starting.
+   - Lets the user choose `Safe` (`censored`) or `Private` mode before starting (disabled when persona `age < 18`; shows a temporary-deletion confirmation note before entering `Private` mode).
 3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx` + `UserSettingsModal.tsx` + `PersonaProfileDrawer.tsx`)**:
    - On mobile, shows the full-screen WhatsApp chat list (`ChatSidebar.tsx`) with search, mode filters (`All`, `Safe`, `Private`), and a floating green new-chat button.
    - Selecting a chat opens the full-screen `ChatWindow.tsx` with a mobile back arrow (`ArrowLeft`).

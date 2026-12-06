@@ -177,7 +177,8 @@ export function createChatsRouter(db: DbClient): Router {
         p.avatar_emoji AS persona_avatar,
         p.avatar_url AS persona_avatar_url,
         p.accent_color AS persona_color,
-        p.tagline AS persona_tagline
+        p.tagline AS persona_tagline,
+        p.age AS persona_age
       FROM chats c
       JOIN personalities p ON p.id = c.persona_id
       WHERE c.user_id = $1
@@ -220,6 +221,11 @@ export function createChatsRouter(db: DbClient): Router {
 
     if (!persona) {
       res.status(404).json({ error: 'Persona not found.' });
+      return;
+    }
+
+    if (parsed.data.mode === 'private' && (persona.age ?? 24) < 18) {
+      res.status(403).json({ error: 'Private mode is not allowed for personalities under 18.' });
       return;
     }
 
@@ -284,6 +290,10 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    if ((persona.age ?? 24) < 18 && chat.mode === 'private') {
+      chat.mode = 'censored';
+      await db.execute("UPDATE chats SET mode = 'censored' WHERE id = $1", [chat.id]);
+    }
     const contextRow = await getChatContext(db, chat.id);
     const messages = await db.query<MessageRecord>(
       'SELECT * FROM messages WHERE chat_id = $1 ORDER BY created_at ASC',
@@ -301,6 +311,7 @@ export function createChatsRouter(db: DbClient): Router {
         avatar_url: persona.avatar_url,
         accent_color: persona.accent_color,
         persona_gender: persona.persona_gender,
+        age: persona.age ?? 24,
         traits: JSON.parse(persona.traits_json),
         is_custom: Boolean(persona.created_by_user_id),
       },
@@ -328,9 +339,21 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
+    const persona = (await getPersonaById(db, chat.persona_id))!;
     const nextTitle = parsed.data.title ?? chat.title;
     const nextMode = parsed.data.mode ?? chat.mode;
+
+    if (nextMode === 'private' && (persona.age ?? 24) < 18) {
+      res.status(403).json({ error: 'Private mode is not allowed for personalities under 18.' });
+      return;
+    }
+
     const now = new Date().toISOString();
+    let privateCleared = false;
+    if (chat.mode === 'private' && nextMode === 'censored') {
+      await db.execute('DELETE FROM messages WHERE chat_id = $1 AND is_private = 1', [chat.id]);
+      privateCleared = true;
+    }
 
     await db.execute('UPDATE chats SET title = $1, mode = $2, updated_at = $3 WHERE id = $4', [
       nextTitle,
@@ -339,7 +362,25 @@ export function createChatsRouter(db: DbClient): Router {
       chat.id,
     ]);
 
-    res.json({ chat: { ...chat, title: nextTitle, mode: nextMode, updated_at: now } });
+    res.json({
+      chat: { ...chat, title: nextTitle, mode: nextMode, updated_at: now },
+      privateCleared,
+    });
+  });
+
+  // Delete temporary private messages when exiting or closing a private chat session.
+  router.post('/:id/clear-private', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const chat = await getUserChatById(db, String(req.params.id), req.user!.id);
+    if (!chat) {
+      res.status(404).json({ error: 'Chat thread not found.' });
+      return;
+    }
+
+    await db.execute('DELETE FROM messages WHERE chat_id = $1 AND is_private = 1', [chat.id]);
+    await db.execute("UPDATE chats SET mode = 'censored' WHERE id = $1 AND mode = 'private'", [
+      chat.id,
+    ]);
+    res.json({ ok: true });
   });
 
   router.delete('/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -440,13 +481,14 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
     const userMsgId = randomUUID();
     const userCreatedAt = new Date().toISOString();
 
     await db.execute(
-      `INSERT INTO messages (id, chat_id, role, content, guardrail_triggered, created_at)
-       VALUES ($1, $2, 'user', $3, 'none', $4)`,
-      [userMsgId, chat.id, parsed.data.content, userCreatedAt]
+      `INSERT INTO messages (id, chat_id, role, content, guardrail_triggered, is_private, created_at)
+       VALUES ($1, $2, 'user', $3, 'none', $4, $5)`,
+      [userMsgId, chat.id, parsed.data.content, isPrivateTurn, userCreatedAt]
     );
 
     res.setHeader('Content-Type', 'text/event-stream');
@@ -520,9 +562,9 @@ export function createChatsRouter(db: DbClient): Router {
         const replyTime = new Date().toISOString();
         await db.execute(
           `INSERT INTO messages (
-            id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, created_at
-          ) VALUES ($1, $2, 'assistant', $3, $4, NULL, 'none', $5)`,
-          [assistantMsgId, chat.id, photoRes.caption, photoRes.imageDataUrl, replyTime]
+            id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, is_private, created_at
+          ) VALUES ($1, $2, 'assistant', $3, $4, NULL, 'none', $5, $6)`,
+          [assistantMsgId, chat.id, photoRes.caption, photoRes.imageDataUrl, isPrivateTurn, replyTime]
         );
         await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [replyTime, chat.id]);
         await recordImageUsage(db, {
@@ -628,13 +670,14 @@ export function createChatsRouter(db: DbClient): Router {
         const replyTime = new Date().toISOString();
         await db.execute(
           `INSERT INTO messages (
-            id, chat_id, role, content, image_data_url, guardrail_triggered, prompt_tokens, completion_tokens, created_at
-          ) VALUES ($1, $2, 'assistant', $3, $4, 'none', $5, $6, $7)`,
+            id, chat_id, role, content, image_data_url, guardrail_triggered, is_private, prompt_tokens, completion_tokens, created_at
+          ) VALUES ($1, $2, 'assistant', $3, $4, 'none', $5, $6, $7, $8)`,
           [
             assistantMsgId,
             chat.id,
             photoRes.caption,
             photoRes.imageDataUrl,
+            isPrivateTurn,
             result.promptTokens,
             result.completionTokens,
             replyTime,
@@ -685,12 +728,13 @@ export function createChatsRouter(db: DbClient): Router {
       const assistantCreatedAt = new Date().toISOString();
       await db.execute(
         `INSERT INTO messages (
-          id, chat_id, role, content, guardrail_triggered, prompt_tokens, completion_tokens, created_at
-        ) VALUES ($1, $2, 'assistant', $3, 'none', $4, $5, $6)`,
+          id, chat_id, role, content, guardrail_triggered, is_private, prompt_tokens, completion_tokens, created_at
+        ) VALUES ($1, $2, 'assistant', $3, 'none', $4, $5, $6, $7)`,
         [
           assistantMsgId,
           chat.id,
           finalContent,
+          isPrivateTurn,
           result.promptTokens,
           result.completionTokens,
           assistantCreatedAt,
@@ -760,14 +804,15 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
     const now = new Date().toISOString();
     const userMsgId = randomUUID();
     const userText = parsed.data.prompt.trim();
 
     await db.execute(
-      `INSERT INTO messages (id, chat_id, role, content, image_prompt, guardrail_triggered, created_at)
-       VALUES ($1, $2, 'user', $3, $4, 'none', $5)`,
-      [userMsgId, chat.id, userText, userText, now]
+      `INSERT INTO messages (id, chat_id, role, content, image_prompt, guardrail_triggered, is_private, created_at)
+       VALUES ($1, $2, 'user', $3, $4, 'none', $5, $6)`,
+      [userMsgId, chat.id, userText, userText, isPrivateTurn, now]
     );
 
     const decision = evaluateGuardrail({
@@ -834,9 +879,9 @@ export function createChatsRouter(db: DbClient): Router {
 
       await db.execute(
         `INSERT INTO messages (
-          id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, created_at
-        ) VALUES ($1, $2, 'assistant', $3, $4, NULL, 'none', $5)`,
-        [assistantMsgId, chat.id, photoRes.caption, photoRes.imageDataUrl, replyTime]
+          id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, is_private, created_at
+        ) VALUES ($1, $2, 'assistant', $3, $4, NULL, 'none', $5, $6)`,
+        [assistantMsgId, chat.id, photoRes.caption, photoRes.imageDataUrl, isPrivateTurn, replyTime]
       );
 
       await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [replyTime, chat.id]);
@@ -895,6 +940,7 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
     const contextRow = await getChatContext(db, chat.id);
     const allRecent = await db.query<{
       role: 'user' | 'assistant' | 'system';
@@ -947,9 +993,9 @@ export function createChatsRouter(db: DbClient): Router {
       const createdAt = new Date().toISOString();
       await db.execute(
         `INSERT INTO messages (
-          id, chat_id, role, content, guardrail_triggered, prompt_tokens, completion_tokens, created_at
-        ) VALUES ($1, $2, 'assistant', $3, 'none', $4, $5, $6)`,
-        [assistantMsgId, chat.id, content, result.promptTokens, result.completionTokens, createdAt]
+          id, chat_id, role, content, guardrail_triggered, is_private, prompt_tokens, completion_tokens, created_at
+        ) VALUES ($1, $2, 'assistant', $3, 'none', $4, $5, $6, $7)`,
+        [assistantMsgId, chat.id, content, isPrivateTurn, result.promptTokens, result.completionTokens, createdAt]
       );
       await db.execute('UPDATE chats SET updated_at = $1 WHERE id = $2', [createdAt, chat.id]);
 

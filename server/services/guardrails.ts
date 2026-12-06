@@ -62,13 +62,18 @@ export function evaluateGuardrail(params: {
     }
   }
 
-  if (mode === 'censored') {
+  const effectiveMode: ChatMode = persona && (persona.age ?? 24) < 18 ? 'censored' : mode;
+
+  if (effectiveMode === 'censored') {
     for (const pattern of UNCENSORED_REQUEST_PATTERNS) {
       if (pattern.test(trimmed)) {
         return {
           allowed: false,
           trigger: 'playful_deflect',
-          reason: 'Uncensored prompt deflected playfully in censored mode.',
+          reason:
+            persona && (persona.age ?? 24) < 18
+              ? 'Private mode is disabled for under-18 personalities.'
+              : 'Uncensored prompt deflected playfully in censored mode.',
           reply: pickPlayfulDeflection(userGender, persona),
         };
       }

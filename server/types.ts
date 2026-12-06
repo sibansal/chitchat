@@ -88,6 +88,7 @@ export interface PersonaRecord {
   face_description: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+  age: number;
   target_user_genders: string;
   traits_json: string;
   system_prompt: string;
@@ -128,6 +129,7 @@ export interface MessageRecord {
   image_data_url: string | null;
   image_prompt: string | null;
   guardrail_triggered: GuardrailTrigger;
+  is_private?: number;
   prompt_tokens: number;
   completion_tokens: number;
   created_at: string;

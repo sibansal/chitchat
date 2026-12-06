@@ -30,6 +30,7 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
 
   const [name, setName] = useState('');
   const [gender, setGender] = useState<'woman' | 'man' | 'trans' | 'non_binary'>('woman');
+  const [age, setAge] = useState<number>(24);
   const [tagline, setTagline] = useState('');
   const [bio, setBio] = useState('');
   const [traitsInput, setTraitsInput] = useState('');
@@ -63,6 +64,7 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
   function resetForm() {
     setName('');
     setGender('woman');
+    setAge(24);
     setTagline('');
     setBio('');
     setTraitsInput('');
@@ -85,6 +87,7 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
       const d = res.draft;
       setName(d.name);
       setGender(d.persona_gender);
+      setAge(d.age ?? 25);
       setTagline(d.tagline);
       setBio(d.bio);
       setTraitsInput(d.traits.join(', '));
@@ -144,6 +147,7 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
       const res = await adminApi.createPersona({
         name: name.trim(),
         persona_gender: gender,
+        age: Math.max(13, Math.min(120, Math.round(age || 24))),
         tagline: tagline.trim(),
         bio: bio.trim(),
         traits,
@@ -221,8 +225,13 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
                         {p.name}
                       </span>
                       <span className="px-1.5 py-0.5 rounded bg-[#111b21] border border-[#2a3942] text-[10px] text-[#aebac1]">
-                        {p.persona_gender}
+                        {p.persona_gender} • {p.age}y
                       </span>
+                      {p.age < 18 && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-[10px] text-amber-300">
+                          Safe only (&lt;18)
+                        </span>
+                      )}
                       <span className="px-1.5 py-0.5 rounded bg-[#005c4b] text-[10px] text-[#e9edef]">
                         {p.creator_username ? `@${p.creator_username}` : 'Global'}
                       </span>
@@ -342,7 +351,7 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs text-[#aebac1] mb-1">Name</label>
               <input
@@ -368,6 +377,20 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
                 <option value="trans">Trans</option>
                 <option value="non_binary">Non-binary</option>
               </select>
+            </div>
+            <div>
+              <label className="block text-xs text-[#aebac1] mb-1">
+                Age {age < 18 ? '(Safe only)' : ''}
+              </label>
+              <input
+                type="number"
+                required
+                min={13}
+                max={120}
+                value={age}
+                onChange={(e) => setAge(Number(e.target.value))}
+                className={inputCls}
+              />
             </div>
           </div>
 

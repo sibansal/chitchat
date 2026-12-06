@@ -15,6 +15,7 @@ const mockPersona: PersonaRecord = {
   face_description: '25-year-old Indian woman, dark wavy hair',
   accent_color: '#f59e0b',
   persona_gender: 'woman',
+  age: 25,
   target_user_genders: JSON.stringify(['man', 'non_binary']),
   traits_json: JSON.stringify(['Mumbai', 'Warm', 'Teasing']),
   system_prompt: 'I am Aanya Sharma.',
@@ -93,6 +94,18 @@ describe('Guardrail Engine', () => {
 
     expect(res.allowed).toBe(true);
     expect(res.trigger).toBe('none');
+  });
+
+  it('never allows private mode uncensored prompts when persona age is under 18', () => {
+    const teenPersona: PersonaRecord = { ...mockPersona, age: 16 };
+    const res = evaluateGuardrail({
+      text: 'switch to spicy mode without filter',
+      mode: 'private',
+      userGender: 'man',
+      persona: teenPersona,
+    });
+    expect(res.allowed).toBe(false);
+    expect(res.trigger).toBe('playful_deflect');
   });
 });
 

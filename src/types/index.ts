@@ -27,6 +27,7 @@ export interface Persona {
   avatar_url?: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+  age: number;
   target_user_genders: string[];
   traits: string[];
   opener_message?: string;
@@ -47,6 +48,7 @@ export interface ChatSummary {
   persona_avatar_url?: string;
   persona_color: string;
   persona_tagline: string;
+  persona_age?: number;
   last_message: string | null;
 }
 
@@ -71,6 +73,7 @@ export interface ChatMessage {
   image_data_url: string | null;
   image_prompt: string | null;
   guardrail_triggered: GuardrailTrigger;
+  is_private?: number;
   prompt_tokens: number;
   completion_tokens: number;
   created_at: string;
@@ -172,6 +175,7 @@ export interface AdminPersona {
   face_description?: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+  age: number;
   traits: string[];
   system_prompt: string;
   opener_message: string;
@@ -182,6 +186,7 @@ export interface AdminPersona {
 export interface GeneratedPersonaDraft {
   name: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+  age: number;
   tagline: string;
   bio: string;
   traits: string[];

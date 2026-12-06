@@ -13,6 +13,7 @@ interface SeedPersona {
   face_description: string;
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'non_binary';
+  age: number;
   target_user_genders: string[];
   traits: string[];
   system_prompt: string;
@@ -32,6 +33,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '25-year-old Indian woman, warm oval face, dark brown eyes, soft dark wavy hair, subtle warm smile, cream linen top, natural skin texture',
     accent_color: '#f59e0b',
     persona_gender: 'woman',
+    age: 25,
     target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
     traits: ['Mumbai', 'Warm', 'Teasing', 'Night Owl'],
     system_prompt:
@@ -56,6 +58,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '28-year-old Indian man, neat short dark hair, light stubble, warm brown eyes, subtle half-smile, casual dark overshirt',
     accent_color: '#38bdf8',
     persona_gender: 'man',
+    age: 28,
     target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Bengaluru', 'Dry Wit', 'Music Nerd', 'Attentive'],
     system_prompt:
@@ -80,6 +83,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '26-year-old South Indian woman, expressive dark eyes, silver jhumka earrings, loose dark hair, gentle natural smile',
     accent_color: '#10b981',
     persona_gender: 'woman',
+    age: 26,
     target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
     traits: ['Kochi', 'Artistic', 'Playful', 'Curious'],
     system_prompt:
@@ -104,6 +108,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '30-year-old North Indian man, sharp jawline, trimmed beard, dark wavy hair, confident warm smile',
     accent_color: '#f43f5e',
     persona_gender: 'man',
+    age: 30,
     target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Delhi', 'Charming', 'Foodie', 'Spontaneous'],
     system_prompt:
@@ -128,6 +133,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '25-year-old Indian woman, round wire-frame glasses, playful smirk, off-white cotton kurta, dark shoulder-length hair',
     accent_color: '#ec4899',
     persona_gender: 'woman',
+    age: 25,
     target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
     traits: ['Jaipur', 'Witty', 'Film Buff', 'Sincere'],
     system_prompt:
@@ -152,6 +158,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '29-year-old Indian man, sun-tanned skin, windswept dark hair, relaxed grin, open-collar linen shirt',
     accent_color: '#14b8a6',
     persona_gender: 'man',
+    age: 29,
     target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Goa', 'Laid-Back', 'Teasing', 'Steady'],
     system_prompt:
@@ -176,6 +183,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '27-year-old Indian woman, natural wavy dark hair, warm attentive gaze, soft glowing skin, studio lighting',
     accent_color: '#a855f7',
     persona_gender: 'woman',
+    age: 27,
     target_user_genders: ['man', 'non_binary', 'prefer_not_to_say'],
     traits: ['Pune', 'Velvet Calm', 'Candid', 'Poetic'],
     system_prompt:
@@ -200,6 +208,7 @@ export const SEED_PERSONAS: SeedPersona[] = [
       '24-year-old Indian man, curly dark hair, bright friendly smile, casual olive hoodie',
     accent_color: '#6366f1',
     persona_gender: 'man',
+    age: 24,
     target_user_genders: ['woman', 'trans', 'non_binary', 'prefer_not_to_say'],
     traits: ['Hyderabad', 'Energetic', 'Nerdy', 'Playful'],
     system_prompt:
@@ -237,9 +246,9 @@ export async function seedDatabase(db: DbClient): Promise<{
     await db.execute(
       `INSERT INTO personalities (
         id, name, tagline, bio, avatar_emoji, avatar_url, face_description, accent_color,
-        persona_gender, target_user_genders, traits_json,
+        persona_gender, age, target_user_genders, traits_json,
         system_prompt, opener_message, playful_deflections_json
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
         tagline = EXCLUDED.tagline,
@@ -249,6 +258,7 @@ export async function seedDatabase(db: DbClient): Promise<{
         face_description = EXCLUDED.face_description,
         accent_color = EXCLUDED.accent_color,
         persona_gender = EXCLUDED.persona_gender,
+        age = EXCLUDED.age,
         target_user_genders = EXCLUDED.target_user_genders,
         traits_json = EXCLUDED.traits_json,
         system_prompt = EXCLUDED.system_prompt,
@@ -264,6 +274,7 @@ export async function seedDatabase(db: DbClient): Promise<{
         p.face_description,
         p.accent_color,
         p.persona_gender,
+        p.age,
         JSON.stringify(p.target_user_genders),
         JSON.stringify(p.traits),
         p.system_prompt,

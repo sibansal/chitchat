@@ -66,6 +66,7 @@ export function App() {
   }
 
   function handleLogout() {
+    void authApi.logout().catch(() => {});
     setStoredToken(null);
     setUser(null);
     setChats([]);

@@ -20,7 +20,7 @@ If Tier 1 triggers, the server stops the request and returns a firm neutral refu
 | Mode | Scope | Uncensored / Explicit Prompts |
 | :--- | :--- | :--- |
 | `censored` (Default) | Family-safe, natural human chat. | Deflected playfully based on user gender. |
-| `private` (Private Chat) | Unfiltered adult and mature creative chat. | Allowed inside Tier 1 hard safety limits. |
+| `private` (Temporary Private Chat) | Unfiltered adult creative chat for `18+` personas. Disabled for personalities under `18`. | Allowed inside Tier 1 hard safety limits; all private messages are deleted on mode switch, chat exit, or sign out. |
 
 ## 2. Playful Gender-Based Deflection
 

@@ -113,6 +113,7 @@ const guardrailTestSchema = z.object({
 const adminCreatePersonaSchema = z.object({
   name: z.string().trim().min(2).max(48),
   persona_gender: z.enum(['woman', 'man', 'trans', 'non_binary']),
+  age: z.number().int().min(13).max(120).default(24),
   tagline: z.string().trim().min(2).max(120),
   bio: z.string().trim().min(4).max(800),
   traits: z.array(z.string().trim().min(1).max(28)).max(8).default([]),
@@ -691,6 +692,7 @@ export function createAdminRouter(db: DbClient): Router {
         face_description: r.face_description,
         accent_color: r.accent_color,
         persona_gender: r.persona_gender,
+        age: r.age ?? 24,
         traits: JSON.parse(r.traits_json),
         system_prompt: r.system_prompt,
         opener_message: r.opener_message,
@@ -726,9 +728,9 @@ export function createAdminRouter(db: DbClient): Router {
     await db.execute(
       `INSERT INTO personalities (
         id, name, tagline, bio, avatar_emoji, avatar_url, face_description, accent_color,
-        persona_gender, target_user_genders, traits_json,
+        persona_gender, age, target_user_genders, traits_json,
         system_prompt, opener_message, playful_deflections_json, created_by_user_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NULL)`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULL)`,
       [
         id,
         d.name,
@@ -739,6 +741,7 @@ export function createAdminRouter(db: DbClient): Router {
         d.face_description,
         d.accent_color,
         d.persona_gender,
+        d.age,
         JSON.stringify(targetGenders),
         JSON.stringify(traits),
         systemPrompt,
@@ -759,6 +762,7 @@ export function createAdminRouter(db: DbClient): Router {
         face_description: created.face_description,
         accent_color: created.accent_color,
         persona_gender: created.persona_gender,
+        age: created.age ?? 24,
         traits: JSON.parse(created.traits_json),
         system_prompt: created.system_prompt,
         opener_message: created.opener_message,
@@ -804,6 +808,7 @@ export function createAdminRouter(db: DbClient): Router {
       '{',
       '  "name": "Full Name",',
       '  "persona_gender": "woman" | "man" | "trans" | "non_binary",',
+      '  "age": 25,',
       '  "tagline": "Short city/job vibe summary under 75 characters",',
       '  "bio": "2 concise sentences about background and hobbies",',
       '  "traits": ["Trait 1", "Trait 2", "Trait 3", "Trait 4"],',
@@ -847,6 +852,8 @@ export function createAdminRouter(db: DbClient): Router {
       rawGender === 'woman' || rawGender === 'man' || rawGender === 'trans' || rawGender === 'non_binary'
         ? rawGender
         : 'woman';
+    const rawAge = Number(parsedPersona.age);
+    const age = Number.isFinite(rawAge) && rawAge >= 13 && rawAge <= 120 ? Math.round(rawAge) : 25;
 
     const name = String(parsedPersona.name ?? '').trim().slice(0, 48) || 'Tara Kulkarni';
     const tagline = String(parsedPersona.tagline ?? '').trim().slice(0, 120) || 'Late-night cafe storyteller';
@@ -886,6 +893,7 @@ export function createAdminRouter(db: DbClient): Router {
         face_description: faceDescription,
         accent_color: '#00a884',
         persona_gender: personaGender,
+        age,
         target_user_genders: '[]',
         traits_json: JSON.stringify(traits),
         system_prompt: systemPrompt,
@@ -908,6 +916,7 @@ export function createAdminRouter(db: DbClient): Router {
       draft: {
         name,
         persona_gender: personaGender,
+        age,
         tagline,
         bio,
         traits: traits.length > 0 ? traits : ['Warm', 'Witty', 'Spontaneous'],
@@ -952,6 +961,7 @@ export function createAdminRouter(db: DbClient): Router {
       face_description: d.face_description || '',
       accent_color: '#00a884',
       persona_gender: d.persona_gender,
+      age: 24,
       target_user_genders: '[]',
       traits_json: '[]',
       system_prompt: '',

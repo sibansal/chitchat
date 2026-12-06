@@ -88,6 +88,9 @@ export const authApi = {
   revokeMyToken(id: string) {
     return apiFetch<{ ok: boolean }>(`/api/auth/tokens/${id}`, { method: 'DELETE' });
   },
+  logout() {
+    return apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+  },
 };
 
 export const personasApi = {
@@ -102,6 +105,7 @@ export const personasApi = {
   create(payload: {
     name: string;
     persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+    age?: number;
     tagline: string;
     bio: string;
     traits: string[];
@@ -153,10 +157,20 @@ export const chatsApi = {
     }>(`/api/chats/${chatId}`);
   },
   update(chatId: string, payload: { title?: string; mode?: ChatMode }) {
-    return apiFetch<{ chat: ChatSummary }>(`/api/chats/${chatId}`, {
+    return apiFetch<{ chat: ChatSummary; privateCleared?: boolean }>(`/api/chats/${chatId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
+  },
+  clearPrivate(chatId: string) {
+    const token = getStoredToken();
+    return fetch(`/api/chats/${chatId}/clear-private`, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    }).catch(() => {});
   },
   remove(chatId: string) {
     return apiFetch<{ ok: boolean }>(`/api/chats/${chatId}`, { method: 'DELETE' });
@@ -429,6 +443,7 @@ export const adminApi = {
   createPersona(payload: {
     name: string;
     persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+    age?: number;
     tagline: string;
     bio: string;
     traits: string[];

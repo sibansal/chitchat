@@ -623,4 +623,97 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
 
     await db.close();
   });
+
+  it('blocks private mode for under-18 personas and deletes temporary private chats on switch back or exit', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const alexLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'alex', password: 'user1234' });
+    const alexToken = alexLogin.body.token as string;
+
+    const teenRes = await request(app)
+      .post('/api/personas')
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({
+        name: 'Tanuja Rao',
+        persona_gender: 'woman',
+        age: 16,
+        tagline: 'High school robotics nerd',
+        bio: 'Builds small line-follower bots and loves math puzzles.',
+        traits: ['Smart', 'Polite'],
+      });
+    expect(teenRes.status).toBe(201);
+    const teenId = teenRes.body.persona.id as string;
+
+    const deniedCreatePrivate = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ persona_id: teenId, mode: 'private' });
+    expect(deniedCreatePrivate.status).toBe(403);
+
+    const safeTeenChat = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ persona_id: teenId, mode: 'censored' });
+    expect(safeTeenChat.status).toBe(201);
+    const teenChatId = safeTeenChat.body.chat.id as string;
+
+    const deniedSwitchPrivate = await request(app)
+      .patch(`/api/chats/${teenChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ mode: 'private' });
+    expect(deniedSwitchPrivate.status).toBe(403);
+
+    // Adult persona temporary private session deletes private messages when switching back to safe
+    const chatsRes = await request(app)
+      .get('/api/chats')
+      .set('Authorization', `Bearer ${alexToken}`);
+    const adultChatId = chatsRes.body.chats.find(
+      (c: { persona_id: string }) => c.persona_id === 'aanya-sharma'
+    ).id as string;
+
+    const beforeMsgs = await request(app)
+      .get(`/api/chats/${adultChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    const safeCountBefore = beforeMsgs.body.messages.length;
+
+    const enterPrivate = await request(app)
+      .patch(`/api/chats/${adultChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ mode: 'private' });
+    expect(enterPrivate.status).toBe(200);
+
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Temporary private reply.' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    await request(app)
+      .post(`/api/chats/${adultChatId}/messages`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ content: 'Private temporary secret message' });
+
+    const duringPrivate = await request(app)
+      .get(`/api/chats/${adultChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(duringPrivate.body.messages.length).toBe(safeCountBefore + 2);
+
+    const exitPrivate = await request(app)
+      .patch(`/api/chats/${adultChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ mode: 'censored' });
+    expect(exitPrivate.status).toBe(200);
+    expect(exitPrivate.body.privateCleared).toBe(true);
+
+    const afterExit = await request(app)
+      .get(`/api/chats/${adultChatId}`)
+      .set('Authorization', `Bearer ${alexToken}`);
+    expect(afterExit.body.messages.length).toBe(safeCountBefore);
+
+    await db.close();
+  });
 });

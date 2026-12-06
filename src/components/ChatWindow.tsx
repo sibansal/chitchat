@@ -68,6 +68,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [contextOpen, setContextOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmDeleteMessage, setConfirmDeleteMessage] = useState<ChatMessage | null>(null);
+  const [confirmPrivateMode, setConfirmPrivateMode] = useState(false);
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +76,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const idleSentForTurnRef = useRef(false);
+  const activePrivateRef = useRef(false);
+
+  useEffect(() => {
+    activePrivateRef.current = chat?.mode === 'private';
+  }, [chat?.id, chat?.mode]);
+
+  useEffect(() => {
+    const clearOnLeave = () => {
+      if (activePrivateRef.current) {
+        activePrivateRef.current = false;
+        void chatsApi.clearPrivate(chatId);
+        onChatUpdated({ id: chatId, mode: 'censored' });
+      }
+    };
+    window.addEventListener('beforeunload', clearOnLeave);
+    return () => {
+      window.removeEventListener('beforeunload', clearOnLeave);
+      clearOnLeave();
+    };
+  }, [chatId]);
 
   useEffect(() => subscribeDpUpdates(() => setDpTick((t) => t + 1)), []);
 
@@ -170,15 +191,34 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     }
   }
 
-  async function toggleChatMode(nextMode: ChatMode) {
+  async function applyChatMode(nextMode: ChatMode) {
     if (!chat || chat.mode === nextMode) return;
     try {
       const res = await chatsApi.update(chat.id, { mode: nextMode });
       setChat((prev) => (prev ? { ...prev, mode: res.chat.mode } : prev));
       onChatUpdated({ id: chat.id, mode: res.chat.mode });
+      if (res.privateCleared) {
+        const fresh = await chatsApi.get(chat.id);
+        setMessages(fresh.messages);
+        const last = fresh.messages[fresh.messages.length - 1];
+        onChatUpdated({ id: chat.id, mode: 'censored', last_message: last?.content ?? null });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to switch chat mode.');
     }
+  }
+
+  function handleModeButtonClick(nextMode: ChatMode) {
+    if (!chat || chat.mode === nextMode) return;
+    if (nextMode === 'private') {
+      if (persona && persona.age < 18) {
+        setError('Private mode is not allowed for personalities under 18.');
+        return;
+      }
+      setConfirmPrivateMode(true);
+      return;
+    }
+    void applyChatMode('censored');
   }
 
   async function handlePhotoRequest(requestText: string) {
@@ -366,7 +406,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           <div className="flex p-0.5 rounded-full bg-[#111b21] border border-[#2a3942]">
             <button
               type="button"
-              onClick={() => toggleChatMode('censored')}
+              onClick={() => handleModeButtonClick('censored')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                 chat.mode === 'censored'
                   ? 'bg-[#00a884]/20 text-[#00a884]'
@@ -376,18 +416,28 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <ShieldCheck className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Safe</span>
             </button>
-            <button
-              type="button"
-              onClick={() => toggleChatMode('private')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
-                chat.mode === 'private'
-                  ? 'bg-[#00a884]/20 text-[#00a884]'
-                  : 'text-[#8696a0] hover:text-[#e9edef]'
-              }`}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Private</span>
-            </button>
+            {persona.age < 18 ? (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium text-amber-300/80 cursor-not-allowed"
+                title="Private mode disabled for personalities under 18"
+              >
+                <Lock className="w-3 h-3" />
+                <span className="hidden sm:inline">&lt;18 Safe</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleModeButtonClick('private')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
+                  chat.mode === 'private'
+                    ? 'bg-[#00a884]/20 text-[#00a884]'
+                    : 'text-[#8696a0] hover:text-[#e9edef]'
+                }`}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Private</span>
+              </button>
+            )}
           </div>
 
           <button
@@ -412,6 +462,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             TODAY
           </span>
         </div>
+
+        {chat.mode === 'private' && (
+          <div className="flex justify-center pb-1">
+            <div className="max-w-md px-3.5 py-1.5 rounded-lg bg-[#202c33] border border-[#00a884]/40 text-[11px] text-[#00a884] flex items-center gap-1.5 shadow-xs">
+              <Lock className="w-3 h-3 shrink-0" />
+              <span>
+                Temporary Private Session — private chats are deleted when you switch back or exit.
+              </span>
+            </div>
+          </div>
+        )}
 
         {contextCount > 0 && (
           <div className="flex justify-center pb-1">
@@ -628,6 +689,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             void handleDeleteMessage(id);
           }}
           onCancel={() => setConfirmDeleteMessage(null)}
+        />
+      )}
+
+      {confirmPrivateMode && (
+        <ConfirmDialog
+          title="Switch to Private Mode?"
+          message="Private chat sessions are temporary. All private chats will be deleted when you switch back to Safe mode, close this chat, or sign out."
+          confirmLabel="Yes, Switch to Private"
+          cancelLabel="No"
+          onConfirm={() => {
+            setConfirmPrivateMode(false);
+            void applyChatMode('private');
+          }}
+          onCancel={() => setConfirmPrivateMode(false)}
         />
       )}
 

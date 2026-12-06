@@ -77,8 +77,13 @@ export const PersonaProfileDrawer: React.FC<PersonaProfileDrawerProps> = ({
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
               <span className="px-2.5 py-0.5 rounded-full bg-[#202c33] border border-[#2a3942] text-[11px] text-[#aebac1]">
-                {GENDER_BADGE[persona.persona_gender]}
+                {GENDER_BADGE[persona.persona_gender]} • {persona.age} yrs
               </span>
+              {persona.age < 18 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-medium">
+                  Under 18 • Safe only
+                </span>
+              )}
               {persona.is_custom && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#00a884]/20 text-[#00a884] text-[11px] font-medium">
                   <Sparkles className="w-3 h-3" />
