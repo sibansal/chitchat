@@ -11,8 +11,8 @@ Use only these terms when you write code comments, API documents, and developmen
 | `API key` | A secret string that authenticates requests to an AI service or application route. |
 | `chat thread` | A single conversation record between a user and one AI persona. |
 | `context binder` | The tool that attaches scenario text, pinned facts, and notes to a chat thread. |
-| `Docker` | The container runtime that packages the app server and PostgreSQL database. |
-| `Docker Compose` | The multi-container tool (`docker-compose.yml`) that starts `postgres`, `db-seed`, and `app`. |
+| `Docker` | The container runtime that packages the app server and seed runner. |
+| `Docker Compose` | The multi-container tool (`docker-compose.yml`) that starts `db-seed` and `app`. |
 | `Draw Things` | The local HTTP server on port `7860` that creates images from text prompts. |
 | `endpoint` | A URL path on the backend server or an external AI server. |
 | `guardrail` | A safety rule check that filters or deflects unsafe or restricted user prompts. |
@@ -22,7 +22,7 @@ Use only these terms when you write code comments, API documents, and developmen
 | `private chat` | A chat thread mode that allows uncensored mature replies within hard safety limits. |
 | `censored chat` | The default chat thread mode that enforces family-safe content rules. |
 | `quota` | The maximum number of chat tokens or image credits assigned to a user. |
-| `PostgreSQL` | The relational database engine (`postgres:17-alpine`) that stores all application data. |
+| `PostgreSQL` | The external relational database engine that stores all application data. |
 | `seed script` | The CLI script (`scripts/db-seed.ts`) that writes initial settings, personas, and accounts. |
 | `token` | A unit of text processed by an LLM, or an authentication string for API access. |
 

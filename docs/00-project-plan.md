@@ -22,7 +22,7 @@ This document records the project plan, scope, and implementation status.
 - **Runtime**: Node.js `v24` with TypeScript (`tsx` in dev, `tsc` for production).
 - **Backend**: Express 5 REST API with Server-Sent Events (SSE) for chat streams.
 - **Database**: PostgreSQL 17 (`pg` pool in runtime, `pg-mem` in unit tests).
-- **Containers**: Multi-stage `Dockerfile` and `docker-compose.yml` (`postgres`, `db-seed`, `app`).
+- **Containers**: Multi-stage `Dockerfile` and `docker-compose.yml` (`db-seed`, `app`).
 - **Frontend**: React 19, Vite, Tailwind CSS, and Lucide icons.
 - **Tests**: Vitest and Supertest for backend logic, API routes, and guardrails.
 
@@ -54,5 +54,5 @@ This document records the project plan, scope, and implementation status.
 - [x] All screens, forms, tabs, inputs, and Admin Panel match WhatsApp Dark Mode colors and `Chitchat - I am all ears` branding with no demo login buttons.
 - [x] Yes/No confirmation modal (`ConfirmDialog`) protects delete actions on API configs, custom personas, facts, chats, and tokens.
 - [x] All 11 Vitest tests pass and Vite + TypeScript production build succeeds.
-- [x] Docker Compose builds and deploys `postgres`, `db-seed`, and `app` containers locally while keeping `chitchat_pgdata` intact.
+- [x] Docker Compose builds and deploys `db-seed` and `app` containers locally against an external PostgreSQL database.
 - [x] India-based personas show AI portrait photos, auto-remember facts, allow custom user personas, match gender rules, and cache 1st generated photo as per-user DP.

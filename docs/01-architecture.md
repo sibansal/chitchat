@@ -4,7 +4,7 @@ This document explains the architecture, directory structure, and request flow o
 
 ## 1. High-Level Architecture
 
-ChitChat uses a client-server architecture inside Docker containers with one PostgreSQL database and two host AI services.
+ChitChat uses a client-server architecture in Docker containers connected to an external PostgreSQL database and two host AI services.
 
 ```text
 +-----------------------+        HTTP / SSE        +-------------------------+
@@ -18,8 +18,8 @@ ChitChat uses a client-server architecture inside Docker containers with one Pos
                          +------------------------------+        |        +------------------------+
                          v                                       v                                 v
               +--------------------+                  +---------------------+           +-------------------+
-              | PostgreSQL 17 DB   |                  | Chat AI Provider(s) |           | Image Provider(s) |
-              | chitchat-postgres  |                  | lmstudio / generic  |           | drawthings/generic|
+              | External PostgreSQL|                  | Chat AI Provider(s) |           | Image Provider(s) |
+              | Database (via URL) |                  | lmstudio / generic  |           | drawthings/generic|
               +--------------------+                  +---------------------+           +-------------------+
 ```
 
@@ -28,14 +28,11 @@ ChitChat uses a client-server architecture inside Docker containers with one Pos
 ```text
 chitchat/
 ├── docs/                   # ASD-STE100 reference documents
-├── docker/
-│   └── postgres/
-│       └── init.sql        # Initial PostgreSQL DDL for container boot
 ├── scripts/
 │   ├── db-migrate.ts       # CLI schema migration script (npm run db:migrate)
 │   └── db-seed.ts          # CLI idempotent seed script (npm run db:seed)
 ├── Dockerfile              # Multi-stage production container build
-├── docker-compose.yml      # Local stack: postgres, db-seed, and app
+├── docker-compose.yml      # Container stack: db-seed and app (external PostgreSQL)
 ├── server/
 │   ├── index.ts            # Express startup entry point
 │   ├── app.ts              # Express app factory and static build server

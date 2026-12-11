@@ -1,13 +1,13 @@
 # Database Schema
 
-ChitChat stores all data in PostgreSQL 17 using the `pg` driver (`DbClient` wrapper).
-Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 tables.
+ChitChat stores all data in an external PostgreSQL database with the `pg` driver (`DbClient` wrapper).
+`server/db/database.ts` defines all 9 schema tables and safe additive column updates.
 
 ## Seed and Migration Scripts
 
 1. Run `npm run db:migrate` (`scripts/db-migrate.ts`) to create tables.
 2. Run `npm run db:seed` (`scripts/db-seed.ts`) to seed AI settings, 8 personas, 2 accounts, and 1 sample chat.
-3. Inside Docker Compose, the `db-seed` service runs `dist-server/scripts/db-seed.js` after `postgres` passes health checks.
+3. Inside Docker Compose, the `db-seed` service runs `dist-server/scripts/db-seed.js` against `DATABASE_URL` before `app` starts.
 
 ## 1. Tables Overview
 

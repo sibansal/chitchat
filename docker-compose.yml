@@ -1,23 +1,4 @@
 services:
-  postgres:
-    image: postgres:17-alpine
-    container_name: chitchat-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-chitchat}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chitchat}
-      POSTGRES_DB: ${POSTGRES_DB:-chitchat}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - chitchat_pgdata:/var/lib/postgresql/data
-      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-chitchat} -d ${POSTGRES_DB:-chitchat}"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-
   db-seed:
     build:
       context: .
@@ -25,14 +6,13 @@ services:
     container_name: chitchat-db-seed
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-debug}
-      DATABASE_URL: postgres://${POSTGRES_USER:-chitchat}:${POSTGRES_PASSWORD:-chitchat}@postgres:5432/${POSTGRES_DB:-chitchat}
+      DATABASE_URL: ${DATABASE_URL:-postgres://chitchat:chitchat@host.docker.internal:5432/chitchat}
       LM_STUDIO_URL: ${LM_STUDIO_URL:-http://host.docker.internal:1234}
       LM_STUDIO_API_KEY: ${LM_STUDIO_API_KEY:-}
       DRAW_THINGS_URL: ${DRAW_THINGS_URL:-http://host.docker.internal:7860}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: ["node", "dist-server/scripts/db-seed.js"]
-    depends_on:
-      postgres:
-        condition: service_healthy
     restart: "no"
 
   app:
@@ -48,7 +28,7 @@ services:
       PORT: 3001
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       JWT_SECRET: ${JWT_SECRET:-chitchat-local-docker-secret}
-      DATABASE_URL: postgres://${POSTGRES_USER:-chitchat}:${POSTGRES_PASSWORD:-chitchat}@postgres:5432/${POSTGRES_DB:-chitchat}
+      DATABASE_URL: ${DATABASE_URL:-postgres://chitchat:chitchat@host.docker.internal:5432/chitchat}
       LM_STUDIO_URL: ${LM_STUDIO_URL:-http://host.docker.internal:1234}
       LM_STUDIO_API_KEY: ${LM_STUDIO_API_KEY:-}
       DRAW_THINGS_URL: ${DRAW_THINGS_URL:-http://host.docker.internal:7860}
@@ -63,6 +43,3 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
-
-volumes:
-  chitchat_pgdata:
