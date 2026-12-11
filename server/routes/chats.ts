@@ -1113,7 +1113,7 @@ export function createChatsRouter(db: DbClient): Router {
     }
   });
 
-  // Auto self-reply when an open chat is idle (>30s standard, or 2-3s / long-typing in interactive mode).
+  // Auto self-reply when an open chat is idle (>30s standard, or 5s idle / >15s typing in interactive mode).
   router.post('/:id/idle-ping', requireAuth, async (req: AuthenticatedRequest, res) => {
     const user = req.user!;
     if (!hasChatQuota(user)) {
@@ -1158,7 +1158,7 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const lastMsg = allRecent[allRecent.length - 1];
-    const minCooldownMs = interactiveActive ? 1_500 : 25_000;
+    const minCooldownMs = interactiveActive ? 4_000 : 25_000;
     if (lastMsg?.created_at && Date.now() - Date.parse(lastMsg.created_at) < minCooldownMs) {
       res.json({ skipped: true, reason: 'recent_activity' });
       return;

@@ -91,7 +91,7 @@ const INTERACTIVE_STYLES = [
   'Send a short, playful check-in noticing the brief pause in a relaxed everyday voice.',
 ];
 
-/** Build an in-character prompt for idle, interactive 2-3s follow-ups, or long typing. */
+/** Build an in-character prompt for 30s idle, 5s interactive follow-ups, or >15s long typing. */
 export function buildInteractivePrompt(opts: {
   userDisplayName: string;
   trigger: InteractiveTrigger;

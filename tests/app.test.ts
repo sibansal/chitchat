@@ -676,8 +676,8 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       }
     }
 
-    // 2. Interactive follow-up works with short (2s) gap instead of 25s standard delay
-    await backdateThread(2_200);
+    // 2. Interactive follow-up works after 5s gap instead of 25s standard delay
+    await backdateThread(5_200);
 
     let capturedPrompt = '';
     globalThis.fetch = vi.fn(async (_url, init) => {
@@ -741,7 +741,7 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(resumeRes.status).toBe(200);
     expect(resumeRes.text).toContain('"conversationStopped":false');
 
-    await backdateThread(2_500);
+    await backdateThread(5_200);
     const resumedPing = await request(app)
       .post(`/api/chats/${chatId}/idle-ping`)
       .set('Authorization', `Bearer ${alexToken}`)

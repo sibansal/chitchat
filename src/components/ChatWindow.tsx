@@ -44,9 +44,8 @@ function formatMessageTime(iso: string): string {
   return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function randomBetween(minMs: number, maxMs: number): number {
-  return Math.floor(minMs + Math.random() * (maxMs - minMs));
-}
+const INTERACTIVE_IDLE_MS = 5_000;
+const INTERACTIVE_TYPING_TOO_LONG_MS = 15_000;
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
@@ -149,7 +148,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   useEffect(() => {
     if (input.trim().length > 0) {
       if (nextTypingPingAtRef.current === null) {
-        nextTypingPingAtRef.current = Date.now() + randomBetween(4_500, 6_500);
+        nextTypingPingAtRef.current = Date.now() + INTERACTIVE_TYPING_TOO_LONG_MS;
         typingNudgesRef.current = 0;
       }
     } else {
@@ -158,7 +157,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     }
   }, [input]);
 
-  // Interactive mode (2-3s human follow-ups, long-typing nudges, stopper pause) & standard 30s idle check-in.
+  // Interactive mode (5s idle follow-ups, >15s typing-too-long nudges, stopper pause) & standard 30s idle check-in.
   useEffect(() => {
     if (loading || !chat || !persona || streamingText !== null || isSendingPhoto || contextOpen || profileOpen) {
       return;
@@ -173,10 +172,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       }
 
       if (hasDraft) {
+        // Do not auto reply while the user is typing unless typing exceeds 15 seconds.
         if (typingNudgesRef.current >= 2) {
           return;
         }
-        const targetAt = nextTypingPingAtRef.current ?? Date.now() + randomBetween(4_500, 6_500);
+        const targetAt =
+          nextTypingPingAtRef.current ?? Date.now() + INTERACTIVE_TYPING_TOO_LONG_MS;
         nextTypingPingAtRef.current = targetAt;
         const waitMs = Math.max(250, targetAt - Date.now());
 
@@ -185,7 +186,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           if (inFlightPingRef.current) return;
           inFlightPingRef.current = true;
           typingNudgesRef.current += 1;
-          nextTypingPingAtRef.current = Date.now() + randomBetween(6_500, 9_500);
+          nextTypingPingAtRef.current = Date.now() + INTERACTIVE_TYPING_TOO_LONG_MS;
           try {
             const res = await chatsApi.idlePing(chat.id, { trigger: 'typing_too_long' });
             if (res.reason === 'stopper' || res.conversationStopped) {
@@ -213,11 +214,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         return;
       }
 
-      const waitMs =
-        consecutiveAutoTurnsRef.current < 3
-          ? randomBetween(2_000, 3_300)
-          : randomBetween(3_200, 5_500);
-
       const timer = window.setTimeout(async () => {
         if (typeof document !== 'undefined' && document.hidden) return;
         if (inFlightPingRef.current) return;
@@ -241,7 +237,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         } finally {
           inFlightPingRef.current = false;
         }
-      }, waitMs);
+      }, INTERACTIVE_IDLE_MS);
 
       return () => window.clearTimeout(timer);
     }
@@ -610,7 +606,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             }`}
             title={
               Number(chat.interactive_mode ?? 0) === 1
-                ? 'Interactive Mode ON: AI chats naturally every 2-3s or when typing takes too long, and stops on bye/good night'
+                ? 'Interactive Mode ON: replies after 5s idle (or >15s typing), and pauses on bye/good night'
                 : 'Enable Interactive Mode for live human-paced replies'
             }
             aria-pressed={Number(chat.interactive_mode ?? 0) === 1}

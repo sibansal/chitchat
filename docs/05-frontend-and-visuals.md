@@ -36,7 +36,7 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - For under-`18` personalities, blocked text or photo requests show only a Safety Warning banner in chat (`warning` state) with no persona reply bubble.
    - Bottom composer provides a camera toggle to request a photo explicitly (without attaching recent chat context), and normal chat messages also detect photo requests automatically (with chat context) or via `[[PHOTO: ...]]`. Photo replies show one short single-line caption without repeating the prompt.
    - If Interactive Mode is off and the chat stays open and idle for `30` seconds with no active typing, `ChatWindow.tsx` triggers one natural idle self-reply via `POST /api/chats/:id/idle-ping`.
-   - Any chat thread offers an **Interactive** header toggle (`PATCH /api/chats/:id` with `interactive_mode`). When enabled, `ChatWindow.tsx` triggers randomized `2` to `3` second natural human follow-ups while silent, sends `typing_too_long` nudges if sustained typing takes too long, and pauses automatically on conversation stoppers (`by`, `bye`, `good night`, `ttyl`) until the user messages again.
+   - Any chat thread offers an **Interactive** header toggle (`PATCH /api/chats/:id` with `interactive_mode`). When enabled, `ChatWindow.tsx` skips auto replies during normal typing, triggers `5` second natural follow-ups while silent, sends `typing_too_long` nudges only after typing exceeds `15` seconds, and pauses on conversation stoppers (`by`, `bye`, `good night`, `ttyl`) until the user messages again.
    - Clicking any received photo opens `ImageLightbox`.
 4. **Photo Lightbox (`ImageLightbox.tsx`)**:
    - Opens full-screen when the user clicks a photo in chat.

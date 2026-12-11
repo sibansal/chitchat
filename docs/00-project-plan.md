@@ -43,7 +43,7 @@ This document records the project plan, scope, and implementation status.
 - [x] Persona picker filters by user gender, supports random pick, and redirects to the existing chat instead of creating duplicate chats with the same AI.
 - [x] Desktop sidebar can be hidden and shown cleanly; token details live in User Settings; clicking AI DP opens WhatsApp-style Contact Info; messages can be deleted one by one.
 - [x] Chat streams natural replies from active Chat AI provider (`lmstudio` or `generic_chat`) with clear offline error messages.
-- [x] Every chat supports user-toggleable **Interactive Mode** (`chats.interactive_mode`) with 2-3s follow-ups, long-typing nudges, and farewell stopper pauses (`by`, `bye`, `good night`).
+- [x] Every chat supports user-toggleable **Interactive Mode** (`chats.interactive_mode`) with 5s idle follow-ups, >15s typing nudges, and farewell stopper pauses (`by`, `bye`, `good night`).
 - [x] Chat sends image requests to active Image API (`drawthings` or `generic_image`) and shows the simple GIF or live blurred preview loader.
 - [x] Context binder saves scenario, pinned facts, and notes per chat thread.
 - [x] Hard safety guardrail blocks severe harm in both `censored` and `private` modes.
