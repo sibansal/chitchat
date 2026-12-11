@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { chatsApi } from '../api/client';
 import type { ChatContext, ChatMessage, ChatMode, ChatSummary, Persona } from '../types';
@@ -43,6 +44,10 @@ function formatMessageTime(iso: string): string {
   return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function randomBetween(minMs: number, maxMs: number): number {
+  return Math.floor(minMs + Math.random() * (maxMs - minMs));
+}
+
 export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
   userId,
@@ -71,12 +76,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [confirmPrivateMode, setConfirmPrivateMode] = useState(false);
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [interactivePaused, setInteractivePaused] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setDpTick] = useState(0);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const idleSentForTurnRef = useRef(false);
+  const consecutiveAutoTurnsRef = useRef(0);
+  const nextTypingPingAtRef = useRef<number | null>(null);
+  const typingNudgesRef = useRef(0);
+  const inFlightPingRef = useRef(false);
   const activePrivateRef = useRef(false);
 
   useEffect(() => {
@@ -103,6 +113,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   useEffect(() => {
     let active = true;
     idleSentForTurnRef.current = false;
+    consecutiveAutoTurnsRef.current = 0;
+    nextTypingPingAtRef.current = null;
+    typingNudgesRef.current = 0;
+    inFlightPingRef.current = false;
+    setInteractivePaused(false);
     setLoading(true);
     setWarning(null);
     setError(null);
@@ -130,19 +145,108 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingText, isSendingPhoto, warning]);
 
-  // Auto self-reply if this chat stays open for >30 seconds idle.
+  // Track sustained typing duration without resetting on each keystroke.
   useEffect(() => {
-    if (
-      loading ||
-      !chat ||
-      !persona ||
-      streamingText !== null ||
-      isSendingPhoto ||
-      input.trim().length > 0 ||
-      contextOpen ||
-      profileOpen ||
-      idleSentForTurnRef.current
-    ) {
+    if (input.trim().length > 0) {
+      if (nextTypingPingAtRef.current === null) {
+        nextTypingPingAtRef.current = Date.now() + randomBetween(4_500, 6_500);
+        typingNudgesRef.current = 0;
+      }
+    } else {
+      nextTypingPingAtRef.current = null;
+      typingNudgesRef.current = 0;
+    }
+  }, [input]);
+
+  // Interactive mode (2-3s human follow-ups, long-typing nudges, stopper pause) & standard 30s idle check-in.
+  useEffect(() => {
+    if (loading || !chat || !persona || streamingText !== null || isSendingPhoto || contextOpen || profileOpen) {
+      return;
+    }
+
+    const isInteractive = Number(chat.interactive_mode ?? 0) === 1;
+    const hasDraft = input.trim().length > 0;
+
+    if (isInteractive) {
+      if (interactivePaused) {
+        return;
+      }
+
+      if (hasDraft) {
+        if (typingNudgesRef.current >= 2) {
+          return;
+        }
+        const targetAt = nextTypingPingAtRef.current ?? Date.now() + randomBetween(4_500, 6_500);
+        nextTypingPingAtRef.current = targetAt;
+        const waitMs = Math.max(250, targetAt - Date.now());
+
+        const timer = window.setTimeout(async () => {
+          if (typeof document !== 'undefined' && document.hidden) return;
+          if (inFlightPingRef.current) return;
+          inFlightPingRef.current = true;
+          typingNudgesRef.current += 1;
+          nextTypingPingAtRef.current = Date.now() + randomBetween(6_500, 9_500);
+          try {
+            const res = await chatsApi.idlePing(chat.id, { trigger: 'typing_too_long' });
+            if (res.reason === 'stopper' || res.conversationStopped) {
+              setInteractivePaused(true);
+            }
+            if (!res.skipped && res.assistantMessage) {
+              const reply = res.assistantMessage;
+              setMessages((prev) => [...prev, reply]);
+              onChatUpdated({ id: chat.id, last_message: reply.content });
+              if (res.tokensUsed !== undefined) {
+                onQuotaUpdated(res.tokensUsed);
+              }
+            }
+          } catch {
+            // Ignore transient Chat API errors during interactive typing check.
+          } finally {
+            inFlightPingRef.current = false;
+          }
+        }, waitMs);
+
+        return () => window.clearTimeout(timer);
+      }
+
+      if (consecutiveAutoTurnsRef.current >= 5) {
+        return;
+      }
+
+      const waitMs =
+        consecutiveAutoTurnsRef.current < 3
+          ? randomBetween(2_000, 3_300)
+          : randomBetween(3_200, 5_500);
+
+      const timer = window.setTimeout(async () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (inFlightPingRef.current) return;
+        inFlightPingRef.current = true;
+        try {
+          const res = await chatsApi.idlePing(chat.id, { trigger: 'interactive' });
+          if (res.reason === 'stopper' || res.conversationStopped) {
+            setInteractivePaused(true);
+          }
+          if (!res.skipped && res.assistantMessage) {
+            consecutiveAutoTurnsRef.current += 1;
+            const reply = res.assistantMessage;
+            setMessages((prev) => [...prev, reply]);
+            onChatUpdated({ id: chat.id, last_message: reply.content });
+            if (res.tokensUsed !== undefined) {
+              onQuotaUpdated(res.tokensUsed);
+            }
+          }
+        } catch {
+          // Silently ignore interactive follow-up errors if Chat API is unreachable.
+        } finally {
+          inFlightPingRef.current = false;
+        }
+      }, waitMs);
+
+      return () => window.clearTimeout(timer);
+    }
+
+    if (hasDraft || idleSentForTurnRef.current) {
       return;
     }
 
@@ -168,6 +272,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [
     loading,
     chat?.id,
+    chat?.interactive_mode,
     persona?.id,
     streamingText,
     isSendingPhoto,
@@ -175,6 +280,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     contextOpen,
     profileOpen,
     messages.length,
+    interactivePaused,
   ]);
 
   async function handleDeleteMessage(messageId: string) {
@@ -223,9 +329,31 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     void applyChatMode('censored');
   }
 
+  async function handleToggleInteractiveMode() {
+    if (!chat) return;
+    const nextInteractive = !(Number(chat.interactive_mode ?? 0) === 1);
+    setError(null);
+    try {
+      const res = await chatsApi.update(chat.id, { interactive_mode: nextInteractive });
+      const savedFlag = res.chat.interactive_mode ?? (nextInteractive ? 1 : 0);
+      setChat((prev) => (prev ? { ...prev, interactive_mode: savedFlag } : prev));
+      onChatUpdated({ id: chat.id, interactive_mode: savedFlag });
+      consecutiveAutoTurnsRef.current = 0;
+      typingNudgesRef.current = 0;
+      idleSentForTurnRef.current = false;
+      setInteractivePaused(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update interactive mode.');
+    }
+  }
+
   async function handlePhotoRequest(requestText: string) {
     if (!chat || isSendingPhoto) return;
     idleSentForTurnRef.current = false;
+    consecutiveAutoTurnsRef.current = 0;
+    nextTypingPingAtRef.current = null;
+    typingNudgesRef.current = 0;
+    setInteractivePaused(false);
     setWarning(null);
     setError(null);
     setIsSendingPhoto(true);
@@ -266,6 +394,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setWarning(null);
     setError(null);
     idleSentForTurnRef.current = false;
+    consecutiveAutoTurnsRef.current = 0;
+    nextTypingPingAtRef.current = null;
+    typingNudgesRef.current = 0;
+    setInteractivePaused(false);
 
     if (composerMode === 'image' || trimmed.toLowerCase().startsWith('/imagine ')) {
       const cleanRequest = trimmed.toLowerCase().startsWith('/imagine ')
@@ -311,6 +443,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       onDone(doneData) {
         setStreamingText(null);
         setIsSendingPhoto(false);
+        if (doneData.conversationStopped) {
+          setInteractivePaused(true);
+        }
         setMessages((prev) => [...prev, doneData.assistantMessage]);
         onChatUpdated({
           id: chat.id,
@@ -415,6 +550,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <span className="text-[#00a884] font-medium">typing...</span>
                 ) : isSendingPhoto ? (
                   <span className="text-[#00a884] font-medium">taking a photo...</span>
+                ) : Number(chat.interactive_mode ?? 0) === 1 ? (
+                  <span className="text-[#00a884]">
+                    {interactivePaused ? 'interactive paused • farewell' : 'interactive • live chat'}
+                  </span>
                 ) : (
                   <span className="text-[#8696a0]">online • tap for info</span>
                 )}
@@ -460,6 +599,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               </button>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={handleToggleInteractiveMode}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium border transition ${
+              Number(chat.interactive_mode ?? 0) === 1
+                ? 'bg-[#00a884]/20 border-[#00a884]/50 text-[#00a884]'
+                : 'bg-[#111b21] border-[#2a3942] text-[#8696a0] hover:text-[#e9edef]'
+            }`}
+            title={
+              Number(chat.interactive_mode ?? 0) === 1
+                ? 'Interactive Mode ON: AI chats naturally every 2-3s or when typing takes too long, and stops on bye/good night'
+                : 'Enable Interactive Mode for live human-paced replies'
+            }
+            aria-pressed={Number(chat.interactive_mode ?? 0) === 1}
+          >
+            <Zap className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Live</span>
+            <span className="hidden sm:inline">Interactive</span>
+          </button>
 
           <button
             type="button"

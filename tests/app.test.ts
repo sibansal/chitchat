@@ -642,6 +642,116 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     await db.close();
   });
 
+  it('supports per-chat interactive mode, typing-too-long nudges, and farewell stoppers', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const alexLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'alex', password: 'user1234' });
+    const alexToken = alexLogin.body.token as string;
+
+    const chatsRes = await request(app)
+      .get('/api/chats')
+      .set('Authorization', `Bearer ${alexToken}`);
+    const chatId = chatsRes.body.chats[0].id as string;
+
+    // 1. Toggle interactive mode ON for any user chat
+    const toggleRes = await request(app)
+      .patch(`/api/chats/${chatId}`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ interactive_mode: true });
+    expect(toggleRes.status).toBe(200);
+    expect(toggleRes.body.chat.interactive_mode).toBe(1);
+
+    async function backdateThread(offsetFromNowMs: number) {
+      const rows = await db.query<{ id: string }>(
+        'SELECT id FROM messages WHERE chat_id = $1 ORDER BY created_at ASC',
+        [chatId]
+      );
+      const base = Date.now() - offsetFromNowMs;
+      for (let i = 0; i < rows.length; i += 1) {
+        const ts = new Date(base - (rows.length - 1 - i) * 100).toISOString();
+        await db.execute('UPDATE messages SET created_at = $1 WHERE id = $2', [ts, rows[i].id]);
+      }
+    }
+
+    // 2. Interactive follow-up works with short (2s) gap instead of 25s standard delay
+    await backdateThread(2_200);
+
+    let capturedPrompt = '';
+    globalThis.fetch = vi.fn(async (_url, init) => {
+      capturedPrompt = String(init?.body ?? '');
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Wait are you writing a novel over there?' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const typingNudge = await request(app)
+      .post(`/api/chats/${chatId}/idle-ping`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ trigger: 'typing_too_long' });
+    expect(typingNudge.status).toBe(200);
+    expect(typingNudge.body.skipped).toBe(false);
+    expect(capturedPrompt).toContain('started typing');
+
+    // 3. Send a farewell stopper ("ok by, good night") and confirm interactive pings stop cleanly
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Good night! Talk tomorrow.' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    const byeRes = await request(app)
+      .post(`/api/chats/${chatId}/messages`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ content: 'ok by, good night' });
+    expect(byeRes.status).toBe(200);
+    expect(byeRes.text).toContain('"conversationStopped":true');
+
+    await backdateThread(5_000);
+    const stoppedPing = await request(app)
+      .post(`/api/chats/${chatId}/idle-ping`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ trigger: 'interactive' });
+    expect(stoppedPing.status).toBe(200);
+    expect(stoppedPing.body.skipped).toBe(true);
+    expect(stoppedPing.body.reason).toBe('stopper');
+
+    // 4. Sending a normal non-stopper message resumes interactive follow-ups
+    globalThis.fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Morning! Ready for coffee?' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    const resumeRes = await request(app)
+      .post(`/api/chats/${chatId}/messages`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ content: 'hey I am back!' });
+    expect(resumeRes.status).toBe(200);
+    expect(resumeRes.text).toContain('"conversationStopped":false');
+
+    await backdateThread(2_500);
+    const resumedPing = await request(app)
+      .post(`/api/chats/${chatId}/idle-ping`)
+      .set('Authorization', `Bearer ${alexToken}`)
+      .send({ trigger: 'interactive' });
+    expect(resumedPing.status).toBe(200);
+    expect(resumedPing.body.skipped).toBe(false);
+
+    await db.close();
+  });
+
   it('blocks private mode for under-18 personas and deletes temporary private chats on switch back or exit', async () => {
     const db = createTestDb();
     const app = await createApp(db);

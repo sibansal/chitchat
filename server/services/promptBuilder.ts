@@ -67,8 +67,9 @@ export function buildSystemPrompt(params: {
   userGender: Gender;
   context?: ChatContextRecord;
   olderRecap?: string;
+  interactiveMode?: boolean;
 }): string {
-  const { persona, mode, userDisplayName, userGender, context, olderRecap } = params;
+  const { persona, mode, userDisplayName, userGender, context, olderRecap, interactiveMode } = params;
   const lines: string[] = [
     persona.system_prompt,
     '',
@@ -117,6 +118,12 @@ export function buildSystemPrompt(params: {
         lines.push(`- Background notes: ${context.reference_notes.trim()}`);
       }
     }
+  }
+
+  if (interactiveMode) {
+    lines.push(
+      '- Interactive Live Chat Mode is ON: respond in crisp, natural 1 to 2 sentence real-time texting bursts. If the user says bye, good night, ttyl, or signs off, reply with a warm concise farewell so the conversation closes naturally.'
+    );
   }
 
   if (olderRecap && olderRecap.trim().length > 0) {

@@ -161,6 +161,7 @@ export const chatsApi = {
   create(payload: {
     persona_id: string;
     mode: ChatMode;
+    interactive_mode?: boolean;
     title?: string;
     scenario?: string;
   }) {
@@ -177,7 +178,7 @@ export const chatsApi = {
       messages: ChatMessage[];
     }>(`/api/chats/${chatId}`);
   },
-  update(chatId: string, payload: { title?: string; mode?: ChatMode }) {
+  update(chatId: string, payload: { title?: string; mode?: ChatMode; interactive_mode?: boolean }) {
     return apiFetch<{ chat: ChatSummary; privateCleared?: boolean }>(`/api/chats/${chatId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
@@ -225,14 +226,19 @@ export const chatsApi = {
       body: JSON.stringify({ prompt }),
     });
   },
-  idlePing(chatId: string) {
+  idlePing(
+    chatId: string,
+    payload?: { trigger?: 'idle' | 'interactive' | 'typing_too_long' }
+  ) {
     return apiFetch<{
       skipped: boolean;
       reason?: string;
+      conversationStopped?: boolean;
       assistantMessage?: ChatMessage;
       tokensUsed?: number;
     }>(`/api/chats/${chatId}/idle-ping`, {
       method: 'POST',
+      body: JSON.stringify(payload ?? {}),
     });
   },
   async streamMessage(
@@ -245,6 +251,7 @@ export const chatsApi = {
       onWarning?: (warning: string) => void;
       onDone: (data: {
         guardrailTriggered: GuardrailTrigger;
+        conversationStopped?: boolean;
         assistantMessage: ChatMessage;
         tokensUsed: number;
         tokenQuota: number;

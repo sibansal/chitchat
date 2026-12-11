@@ -90,6 +90,7 @@ export const POSTGRES_SCHEMA_SQL = `
     persona_id TEXT NOT NULL REFERENCES personalities(id),
     title TEXT NOT NULL,
     mode TEXT NOT NULL DEFAULT 'censored',
+    interactive_mode INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -214,4 +215,5 @@ export async function ensureSchema(db: DbClient): Promise<void> {
   await db.exec("ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS app_tagline TEXT NOT NULL DEFAULT 'I am all ears';");
   await db.exec("ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS app_logo_url TEXT NOT NULL DEFAULT '';");
   await db.exec("ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS app_favicon_url TEXT NOT NULL DEFAULT '';");
+  await db.exec('ALTER TABLE chats ADD COLUMN IF NOT EXISTS interactive_mode INTEGER NOT NULL DEFAULT 0;');
 }

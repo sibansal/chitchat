@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Trash2,
   User as UserIcon,
+  Zap,
 } from 'lucide-react';
 import type { AppBranding, ChatSummary, User } from '../types';
 import { getUserPersonaDp, subscribeDpUpdates } from '../utils/dpCache';
@@ -224,6 +225,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                       ) : (
                         <span title="Safe Chat">
                           <ShieldCheck className="w-3 h-3 text-[#8696a0] shrink-0" />
+                        </span>
+                      )}
+                      {Number(chat.interactive_mode ?? 0) === 1 && (
+                        <span title="Interactive Mode">
+                          <Zap className="w-3 h-3 text-[#00a884] shrink-0" />
                         </span>
                       )}
                     </div>

@@ -43,6 +43,7 @@ export interface ChatSummary {
   persona_id: string;
   title: string;
   mode: ChatMode;
+  interactive_mode?: number;
   created_at: string;
   updated_at: string;
   persona_name: string;

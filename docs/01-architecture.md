@@ -54,6 +54,7 @@ chitchat/
 │   │   └── auth.ts         # JWT cookie/header auth and admin role check
 │   ├── services/
 │   │   ├── guardrails.ts   # Safety checks and playful gender deflection
+│   │   ├── interactive.ts  # Conversation stopper detection and interactive prompt builder
 │   │   ├── intent.ts       # Auto photo-vs-text intent classifier and [[PHOTO:]] extractor
 │   │   ├── memory.ts       # Auto fact extraction and older-turn recap
 │   │   ├── lmstudio.ts     # LM Studio chat stream and model client
@@ -104,7 +105,8 @@ chitchat/
 6. If the message passes, the memory service extracts user facts and the prompt builder prepares context and older-turn recap.
 7. If `detectPhotoIntent` detects a natural photo request or the Chat API starts with `[[PHOTO: ...]]`, the server switches to contextual image generation (`generating_image`) automatically; otherwise the active Chat AI service streams text replies to the browser.
 8. When the stream stops, the token service records prompt and completion tokens in PostgreSQL.
-9. If the chat window stays open and idle for `30` seconds, the browser calls `POST /api/chats/:id/idle-ping` so the AI sends one natural follow-up check-in message.
+9. If Interactive Mode (`chats.interactive_mode = 1`) is off and the chat window stays open and idle for `30` seconds, the browser calls `POST /api/chats/:id/idle-ping` so the AI sends one natural follow-up check-in message.
+10. If Interactive Mode is on, the browser uses randomized `2` to `3` second intervals on idle turns and sustained long-typing checks via `POST /api/chats/:id/idle-ping`, and pauses automatically when a user or assistant farewell stopper (`by`, `bye`, `good night`, `ttyl`) occurs.
 
 ## 4. Image Request Lifecycle
 

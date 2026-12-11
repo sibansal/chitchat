@@ -126,6 +126,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `persona_id` (TEXT FK -> `personalities.id`): Active AI character.
 - `title` (TEXT): Chat thread title.
 - `mode` (TEXT): `censored` or `private`.
+- `interactive_mode` (INTEGER): `1` when live interactive mode is enabled for this chat, `0` otherwise.
 - `created_at` (TEXT): ISO timestamp.
 - `updated_at` (TEXT): ISO timestamp.
 

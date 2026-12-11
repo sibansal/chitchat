@@ -17,6 +17,14 @@ import {
 } from '../services/guardrails.js';
 import { detectPhotoIntent, extractLlmPhotoTag } from '../services/intent.js';
 import { streamChatCompletion } from '../services/lmstudio.js';
+import {
+  buildInteractivePrompt,
+  countTrailingAssistantTurns,
+  hasConversationStopped,
+  isAssistantFarewell,
+  isConversationStopper,
+  type InteractiveTrigger,
+} from '../services/interactive.js';
 import { buildOlderTurnsRecap, rememberFactsFromMessage } from '../services/memory.js';
 import { buildSystemPrompt, normalizeMessagesForLlm, parsePinnedFacts } from '../services/promptBuilder.js';
 import { hasChatQuota, hasImageQuota, recordChatUsage, recordImageUsage } from '../services/tokens.js';
@@ -29,6 +37,7 @@ const log = createLogger('chats-routes');
 const createChatSchema = z.object({
   persona_id: z.string().min(1),
   mode: z.enum(['censored', 'private']).default('censored'),
+  interactive_mode: z.boolean().default(false),
   title: z.string().trim().max(80).optional(),
   scenario: z.string().max(2000).optional(),
   pinned_facts: z
@@ -46,7 +55,14 @@ const createChatSchema = z.object({
 const updateChatSchema = z.object({
   title: z.string().trim().min(1).max(80).optional(),
   mode: z.enum(['censored', 'private']).optional(),
+  interactive_mode: z.boolean().optional(),
 });
+
+const idlePingSchema = z
+  .object({
+    trigger: z.enum(['idle', 'interactive', 'typing_too_long']).default('idle'),
+  })
+  .optional();
 
 const updateContextSchema = z.object({
   scenario: z.string().max(2000),
@@ -272,11 +288,12 @@ export function createChatsRouter(db: DbClient): Router {
     const chatId = randomUUID();
     const now = new Date().toISOString();
     const title = parsed.data.title?.trim() || `${persona.name} Chat`;
+    const interactiveMode = parsed.data.interactive_mode ? 1 : 0;
 
     await db.execute(
-      `INSERT INTO chats (id, user_id, persona_id, title, mode, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [chatId, req.user!.id, persona.id, title, parsed.data.mode, now, now]
+      `INSERT INTO chats (id, user_id, persona_id, title, mode, interactive_mode, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [chatId, req.user!.id, persona.id, title, parsed.data.mode, interactiveMode, now, now]
     );
 
     await db.execute(
@@ -313,6 +330,7 @@ export function createChatsRouter(db: DbClient): Router {
         persona_id: persona.id,
         title,
         mode: parsed.data.mode,
+        interactive_mode: interactiveMode,
         created_at: now,
         updated_at: now,
       },
@@ -380,6 +398,12 @@ export function createChatsRouter(db: DbClient): Router {
     const persona = (await getPersonaById(db, chat.persona_id))!;
     const nextTitle = parsed.data.title ?? chat.title;
     const nextMode = parsed.data.mode ?? chat.mode;
+    const nextInteractive =
+      parsed.data.interactive_mode !== undefined
+        ? parsed.data.interactive_mode
+          ? 1
+          : 0
+        : (chat.interactive_mode ?? 0);
 
     if (nextMode === 'private' && (persona.age ?? 24) < 18) {
       log.warn('Blocked switching to private mode for under-18 persona', {
@@ -402,15 +426,19 @@ export function createChatsRouter(db: DbClient): Router {
       });
     }
 
-    await db.execute('UPDATE chats SET title = $1, mode = $2, updated_at = $3 WHERE id = $4', [
-      nextTitle,
-      nextMode,
-      now,
-      chat.id,
-    ]);
+    await db.execute(
+      'UPDATE chats SET title = $1, mode = $2, interactive_mode = $3, updated_at = $4 WHERE id = $5',
+      [nextTitle, nextMode, nextInteractive, now, chat.id]
+    );
 
     res.json({
-      chat: { ...chat, title: nextTitle, mode: nextMode, updated_at: now },
+      chat: {
+        ...chat,
+        title: nextTitle,
+        mode: nextMode,
+        interactive_mode: nextInteractive,
+        updated_at: now,
+      },
       privateCleared,
     });
   });
@@ -632,7 +660,9 @@ export function createChatsRouter(db: DbClient): Router {
           prompt: photoIntent.extractedPrompt,
           userMsgId,
         });
-        const replyTime = new Date().toISOString();
+        const replyTime = new Date(
+          Math.max(Date.now(), Date.parse(userCreatedAt) + 1)
+        ).toISOString();
         await db.execute(
           `INSERT INTO messages (
             id, chat_id, role, content, image_data_url, image_prompt, guardrail_triggered, is_private, created_at
@@ -648,6 +678,8 @@ export function createChatsRouter(db: DbClient): Router {
 
         writeSseEvent(res, 'done', {
           guardrailTriggered: 'none',
+          conversationStopped:
+            isConversationStopper(parsed.data.content) || isAssistantFarewell(photoRes.caption),
           assistantMessage: {
             id: assistantMsgId,
             chat_id: chat.id,
@@ -697,6 +729,7 @@ export function createChatsRouter(db: DbClient): Router {
       userGender: user.gender,
       context: contextRow,
       olderRecap,
+      interactiveMode: Number(chat.interactive_mode ?? 0) === 1,
     });
 
     const llmMessages = normalizeMessagesForLlm(systemPrompt, recentTurns);
@@ -782,7 +815,9 @@ export function createChatsRouter(db: DbClient): Router {
           userMsgId,
           captionOverride: llmPhoto.cleanedText || undefined,
         });
-        const replyTime = new Date().toISOString();
+        const replyTime = new Date(
+          Math.max(Date.now(), Date.parse(userCreatedAt) + 1)
+        ).toISOString();
         await db.execute(
           `INSERT INTO messages (
             id, chat_id, role, content, image_data_url, guardrail_triggered, is_private, prompt_tokens, completion_tokens, created_at
@@ -814,6 +849,8 @@ export function createChatsRouter(db: DbClient): Router {
 
         writeSseEvent(res, 'done', {
           guardrailTriggered: 'none',
+          conversationStopped:
+            isConversationStopper(parsed.data.content) || isAssistantFarewell(photoRes.caption),
           assistantMessage: {
             id: assistantMsgId,
             chat_id: chat.id,
@@ -840,7 +877,9 @@ export function createChatsRouter(db: DbClient): Router {
         writeSseEvent(res, 'delta', { content: finalContent });
       }
 
-      const assistantCreatedAt = new Date().toISOString();
+      const assistantCreatedAt = new Date(
+        Math.max(Date.now(), Date.parse(userCreatedAt) + 1)
+      ).toISOString();
       await db.execute(
         `INSERT INTO messages (
           id, chat_id, role, content, guardrail_triggered, is_private, prompt_tokens, completion_tokens, created_at
@@ -873,6 +912,7 @@ export function createChatsRouter(db: DbClient): Router {
 
       writeSseEvent(res, 'done', {
         guardrailTriggered: 'none',
+        conversationStopped: isConversationStopper(parsed.data.content) || isAssistantFarewell(finalContent),
         assistantMessage: {
           id: assistantMsgId,
           chat_id: chat.id,
@@ -1073,7 +1113,7 @@ export function createChatsRouter(db: DbClient): Router {
     }
   });
 
-  // Auto self-reply when an open chat has been idle for >30 seconds.
+  // Auto self-reply when an open chat is idle (>30s standard, or 2-3s / long-typing in interactive mode).
   router.post('/:id/idle-ping', requireAuth, async (req: AuthenticatedRequest, res) => {
     const user = req.user!;
     if (!hasChatQuota(user)) {
@@ -1081,11 +1121,23 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
+    const parsedBody = idlePingSchema.safeParse(req.body);
+    const requestedTrigger: InteractiveTrigger =
+      parsedBody.success && parsedBody.data ? parsedBody.data.trigger : 'idle';
+
     const chat = await getUserChatById(db, String(req.params.id), user.id);
     if (!chat) {
       res.status(404).json({ error: 'Chat thread not found.' });
       return;
     }
+
+    const interactiveActive = Number(chat.interactive_mode ?? 0) === 1;
+    if (!interactiveActive && requestedTrigger !== 'idle') {
+      res.json({ skipped: true, reason: 'interactive_disabled' });
+      return;
+    }
+    const effectiveTrigger: InteractiveTrigger =
+      interactiveActive && requestedTrigger === 'idle' ? 'interactive' : requestedTrigger;
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
     const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
@@ -1100,9 +1152,21 @@ export function createChatsRouter(db: DbClient): Router {
     );
     allRecent.reverse();
 
+    if (interactiveActive && hasConversationStopped(allRecent)) {
+      res.json({ skipped: true, reason: 'stopper', conversationStopped: true });
+      return;
+    }
+
     const lastMsg = allRecent[allRecent.length - 1];
-    if (lastMsg?.created_at && Date.now() - Date.parse(lastMsg.created_at) < 25_000) {
+    const minCooldownMs = interactiveActive ? 1_500 : 25_000;
+    if (lastMsg?.created_at && Date.now() - Date.parse(lastMsg.created_at) < minCooldownMs) {
       res.json({ skipped: true, reason: 'recent_activity' });
+      return;
+    }
+
+    const consecutiveAiTurns = countTrailingAssistantTurns(allRecent);
+    if (interactiveActive && consecutiveAiTurns >= 6) {
+      res.json({ skipped: true, reason: 'max_nudges' });
       return;
     }
 
@@ -1114,11 +1178,13 @@ export function createChatsRouter(db: DbClient): Router {
         userDisplayName: user.display_name,
         userGender: user.gender,
         context: contextRow,
+        interactiveMode: interactiveActive,
       });
-      const idlePrompt =
-        `[System instruction: ${user.display_name} has had this chat open quietly for over 30 seconds without sending a message. ` +
-        `Send one short, natural, warm in-character follow-up text (1 to 2 sentences) checking in or sharing a casual thought related to the conversation or setting. ` +
-        `Never mention timers, inactivity, or being an AI.]`;
+      const idlePrompt = buildInteractivePrompt({
+        userDisplayName: user.display_name,
+        trigger: effectiveTrigger,
+        consecutiveAiTurns,
+      });
 
       const llmMessages = normalizeMessagesForLlm(systemPrompt, [
         ...allRecent.map((m) => ({ role: m.role, content: m.content })),
@@ -1161,14 +1227,19 @@ export function createChatsRouter(db: DbClient): Router {
         completionTokens: result.completionTokens,
       });
 
-      log.info('Sent 30s idle self-reply', {
-        chatId: chat.id,
-        personaId: persona.id,
-        model: result.model,
-      });
+      log.info(
+        interactiveActive ? 'Sent interactive auto-reply' : 'Sent 30s idle self-reply',
+        {
+          chatId: chat.id,
+          personaId: persona.id,
+          trigger: effectiveTrigger,
+          model: result.model,
+        }
+      );
 
       res.json({
         skipped: false,
+        conversationStopped: isAssistantFarewell(content),
         assistantMessage: {
           id: assistantMsgId,
           chat_id: chat.id,
