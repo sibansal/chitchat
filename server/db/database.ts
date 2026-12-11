@@ -21,6 +21,7 @@ export const POSTGRES_SCHEMA_SQL = `
     password_hash TEXT NOT NULL,
     display_name TEXT NOT NULL,
     gender TEXT NOT NULL DEFAULT 'prefer_not_to_say',
+    age INTEGER NOT NULL DEFAULT 18,
     role TEXT NOT NULL DEFAULT 'user',
     preferred_theme TEXT DEFAULT NULL,
     token_quota INTEGER NOT NULL DEFAULT 100000,
@@ -76,6 +77,7 @@ export const POSTGRES_SCHEMA_SQL = `
     accent_color TEXT NOT NULL,
     persona_gender TEXT NOT NULL,
     age INTEGER NOT NULL DEFAULT 24,
+    is_r_rated INTEGER NOT NULL DEFAULT 0,
     target_user_genders TEXT NOT NULL,
     traits_json TEXT NOT NULL,
     system_prompt TEXT NOT NULL,
@@ -216,4 +218,6 @@ export async function ensureSchema(db: DbClient): Promise<void> {
   await db.exec("ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS app_logo_url TEXT NOT NULL DEFAULT '';");
   await db.exec("ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS app_favicon_url TEXT NOT NULL DEFAULT '';");
   await db.exec('ALTER TABLE chats ADD COLUMN IF NOT EXISTS interactive_mode INTEGER NOT NULL DEFAULT 0;');
+  await db.exec('ALTER TABLE users ADD COLUMN IF NOT EXISTS age INTEGER NOT NULL DEFAULT 18;');
+  await db.exec('ALTER TABLE personalities ADD COLUMN IF NOT EXISTS is_r_rated INTEGER NOT NULL DEFAULT 0;');
 }

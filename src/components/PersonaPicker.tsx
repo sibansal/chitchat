@@ -19,6 +19,7 @@ import { PersonaAvatar } from './PersonaAvatar';
 interface PersonaPickerProps {
   userId: string;
   userGender: Gender;
+  userAge: number;
   existingChats?: ChatSummary[];
   onClose?: () => void;
   onChatCreated: (chat: ChatSummary) => void;
@@ -37,6 +38,7 @@ const COLOR_SWATCHES = ['#00a884', '#38bdf8', '#f59e0b', '#f43f5e', '#ec4899', '
 export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   userId,
   userGender,
+  userAge,
   existingChats = [],
   onClose,
   onChatCreated,
@@ -54,6 +56,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   const [newName, setNewName] = useState('');
   const [newGender, setNewGender] = useState<'woman' | 'man' | 'trans' | 'non_binary'>('woman');
   const [newAge, setNewAge] = useState(24);
+  const [newIsRRated, setNewIsRRated] = useState(false);
   const [newTagline, setNewTagline] = useState('');
   const [newBio, setNewBio] = useState('');
   const [newTraits, setNewTraits] = useState('');
@@ -109,6 +112,11 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   }
 
   async function startWithPersona(persona: Persona) {
+    if (persona.is_r_rated && userAge < 18) {
+      setError(`${persona.name} is R-rated (18+). Users under 18 cannot chat with R-rated personalities.`);
+      return;
+    }
+
     const existing = existingChatByPersona.get(persona.id);
     if (existing) {
       onChatCreated(existing);
@@ -133,7 +141,9 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
   async function pickRandomPersona() {
     setError(null);
     try {
-      const freshPool = personas.filter((p) => !existingChatByPersona.has(p.id));
+      const freshPool = personas.filter(
+        (p) => !existingChatByPersona.has(p.id) && !(p.is_r_rated && userAge < 18)
+      );
       if (freshPool.length > 0) {
         const picked = freshPool[Math.floor(Math.random() * freshPool.length)];
         await startWithPersona(picked);
@@ -157,10 +167,12 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
         .filter(Boolean)
         .slice(0, 6);
 
+      const safeCustomAge = Math.max(13, Math.min(120, Math.round(newAge || 24)));
       await personasApi.create({
         name: newName.trim(),
         persona_gender: newGender,
-        age: Math.max(13, Math.min(120, Math.round(newAge || 24))),
+        age: safeCustomAge,
+        is_r_rated: userAge >= 18 && safeCustomAge >= 18 ? newIsRRated : false,
         tagline: newTagline.trim(),
         bio: newBio.trim(),
         traits,
@@ -173,6 +185,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
       setCreateMode(false);
       setNewName('');
       setNewAge(24);
+      setNewIsRRated(false);
       setNewTagline('');
       setNewBio('');
       setNewTraits('');
@@ -292,11 +305,31 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                   min={13}
                   max={120}
                   value={newAge}
-                  onChange={(e) => setNewAge(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextVal = Number(e.target.value);
+                    setNewAge(nextVal);
+                    if (nextVal < 18) setNewIsRRated(false);
+                  }}
                   className="w-full px-3 py-2.5 rounded-xl bg-[#202c33] border border-[#2a3942] text-sm sm:text-xs text-[#e9edef] focus:outline-none focus:border-[#00a884]"
                 />
               </div>
             </div>
+
+            {userAge >= 18 && (
+              <label className="flex items-center gap-2 text-xs text-[#e9edef] cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={newAge < 18}
+                  checked={newAge >= 18 && newIsRRated}
+                  onChange={(e) => setNewIsRRated(e.target.checked)}
+                  className="accent-rose-500"
+                />
+                <span>
+                  Mark as R-Rated (18+ users only)
+                  {newAge < 18 ? ' — unavailable under 18' : ''}
+                </span>
+              </label>
+            )}
 
             <div>
               <label className="block text-xs text-[#aebac1] mb-1">Short Tagline</label>
@@ -515,6 +548,11 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                                 Safe only (&lt;18)
                               </span>
                             )}
+                            {p.is_r_rated && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300">
+                                R-Rated (18+)
+                              </span>
+                            )}
                             {existingChat && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2a3942] text-[#e9edef]">
                                 Existing chat
@@ -558,18 +596,29 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                       </div>
 
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={creatingId === p.id}
-                          onClick={() => startWithPersona(p)}
-                          className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#2a3942] hover:bg-[#00a884] hover:text-[#111b21] text-[#e9edef] transition disabled:opacity-50"
-                        >
-                          {creatingId === p.id
-                            ? 'Opening...'
-                            : existingChat
-                              ? `Open Chat with ${p.name}`
-                              : `Message ${p.name}`}
-                        </button>
+                        {p.is_r_rated && userAge < 18 ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#111b21] border border-rose-500/30 text-rose-300/80 cursor-not-allowed inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            18+ Only (Locked)
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={creatingId === p.id}
+                            onClick={() => startWithPersona(p)}
+                            className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#2a3942] hover:bg-[#00a884] hover:text-[#111b21] text-[#e9edef] transition disabled:opacity-50"
+                          >
+                            {creatingId === p.id
+                              ? 'Opening...'
+                              : existingChat
+                                ? `Open Chat with ${p.name}`
+                                : `Message ${p.name}`}
+                          </button>
+                        )}
                         {p.is_custom && (
                           <button
                             type="button"

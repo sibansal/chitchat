@@ -16,6 +16,7 @@ const mockPersona: PersonaRecord = {
   accent_color: '#f59e0b',
   persona_gender: 'woman',
   age: 25,
+  is_r_rated: 0,
   target_user_genders: JSON.stringify(['man', 'non_binary']),
   traits_json: JSON.stringify(['Mumbai', 'Warm', 'Teasing']),
   system_prompt: 'I am Aanya Sharma.',

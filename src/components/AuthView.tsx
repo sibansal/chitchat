@@ -24,6 +24,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ branding, onAuthenticated })
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [gender, setGender] = useState<Gender>('man');
+  const [age, setAge] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -41,6 +42,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ branding, onAuthenticated })
               password,
               display_name: displayName || username,
               gender,
+              age: Number(age),
             });
       setStoredToken(res.token);
       onAuthenticated(res.user, res.defaultTheme, res.branding);
@@ -160,24 +162,39 @@ export const AuthView: React.FC<AuthViewProps> = ({ branding, onAuthenticated })
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#aebac1] mb-1.5">Email</label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-[#8696a0] absolute left-3 top-3" />
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-[#aebac1] mb-1.5">Email</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#8696a0] absolute left-3 top-3" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="jordan@example.com"
+                      className="w-full pl-9 pr-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#aebac1] mb-1.5">Your Age</label>
                   <input
-                    type="email"
+                    type="number"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="jordan@example.com"
-                    className="w-full pl-9 pr-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
+                    min={13}
+                    max={120}
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                    placeholder="18"
+                    className="w-full px-3 py-2.5 bg-[#202c33] border border-[#2a3942] rounded-xl text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none focus:border-[#00a884]"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-[#aebac1] mb-1.5">
-                  Your Gender (personalizes AI personas & chat style)
+                  Your Gender (personalizes AI personas &amp; chat style)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {GENDER_OPTIONS.map((opt) => (
@@ -199,7 +216,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ branding, onAuthenticated })
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-[#ffd279]">
-                  Note: Gender cannot be changed after signup. Choose carefully.
+                  Note: Age and gender cannot be changed after signup. Users under 18 cannot access R-rated personas.
                 </p>
               </div>
             </>

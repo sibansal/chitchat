@@ -11,6 +11,7 @@ export interface UserRecord {
   password_hash: string;
   display_name: string;
   gender: Gender;
+  age: number;
   role: UserRole;
   preferred_theme?: AppTheme | null;
   token_quota: number;
@@ -103,6 +104,7 @@ export interface PersonaRecord {
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
   age: number;
+  is_r_rated: number;
   target_user_genders: string;
   traits_json: string;
   system_prompt: string;

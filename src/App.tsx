@@ -224,7 +224,10 @@ export function App() {
             branding={branding}
             onDefaultThemeChanged={(nextTheme) => setDefaultTheme(nextTheme)}
             onBrandingChanged={(nextBranding) => setBranding(nextBranding)}
-            onBackToChat={() => setActiveView('chat')}
+            onBackToChat={() => {
+              void refreshChats(false);
+              setActiveView('chat');
+            }}
             onOpenMobileMenu={() => setActiveView('chat')}
             desktopSidebarHidden={desktopSidebarHidden}
             onShowSidebarDesktop={() => setDesktopSidebarHidden(false)}
@@ -233,6 +236,7 @@ export function App() {
           <ChatWindow
             chatId={activeChatId}
             userId={user.id}
+            userAge={user.age ?? 18}
             onBackMobile={() => setActiveChatId(null)}
             desktopSidebarHidden={desktopSidebarHidden}
             onShowSidebarDesktop={() => setDesktopSidebarHidden(false)}
@@ -310,6 +314,7 @@ export function App() {
         <PersonaPicker
           userId={user.id}
           userGender={user.gender}
+          userAge={user.age ?? 18}
           existingChats={chats}
           onClose={() => setPickerOpen(false)}
           onChatCreated={async (created) => {

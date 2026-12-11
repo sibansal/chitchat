@@ -31,6 +31,7 @@ import { PersonaProfileDrawer } from './PersonaProfileDrawer';
 interface ChatWindowProps {
   chatId: string;
   userId: string;
+  userAge?: number;
   onBackMobile: () => void;
   desktopSidebarHidden?: boolean;
   onShowSidebarDesktop?: () => void;
@@ -50,6 +51,7 @@ const INTERACTIVE_TYPING_TOO_LONG_MS = 15_000;
 export const ChatWindow: React.FC<ChatWindowProps> = ({
   chatId,
   userId,
+  userAge = 18,
   onBackMobile,
   desktopSidebarHidden,
   onShowSidebarDesktop,
@@ -159,7 +161,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   // Interactive mode (5s idle follow-ups, >15s typing-too-long nudges, stopper pause) & standard 30s idle check-in.
   useEffect(() => {
-    if (loading || !chat || !persona || streamingText !== null || isSendingPhoto || contextOpen || profileOpen) {
+    if (
+      loading ||
+      !chat ||
+      !persona ||
+      (persona.is_r_rated && userAge < 18) ||
+      streamingText !== null ||
+      isSendingPhoto ||
+      contextOpen ||
+      profileOpen
+    ) {
       return;
     }
 
@@ -493,6 +504,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     context.pinned_facts.length +
     (context.reference_notes.trim() ? 1 : 0);
 
+  const isRRatedBlocked = Boolean(persona.is_r_rated) && userAge < 18;
   const effectiveAvatarUrl = getUserPersonaDp(userId, persona.id) ?? persona.avatar_url;
 
   return (
@@ -646,6 +658,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <Lock className="w-3 h-3 shrink-0" />
               <span>
                 Temporary Private Session — private chats are deleted when you switch back or exit.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {isRRatedBlocked && (
+          <div className="flex justify-center pb-1">
+            <div className="max-w-md px-3.5 py-2 rounded-lg bg-rose-950/80 border border-rose-500/40 text-xs text-rose-200 flex items-center gap-2 shadow-xs">
+              <Lock className="w-4 h-4 text-rose-300 shrink-0" />
+              <span>
+                This personality is R-rated (18+). Chatting is disabled for users under 18.
               </span>
             </div>
           </div>
@@ -811,8 +834,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       >
         <button
           type="button"
+          disabled={isRRatedBlocked}
           onClick={() => setComposerMode((m) => (m === 'chat' ? 'image' : 'chat'))}
-          className={`p-2.5 rounded-full transition shrink-0 ${
+          className={`p-2.5 rounded-full transition shrink-0 disabled:opacity-40 ${
             composerMode === 'image'
               ? 'bg-[#00a884] text-[#111b21]'
               : 'text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef]'
@@ -825,17 +849,22 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
         <input
           type="text"
+          disabled={isRRatedBlocked}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={
-            composerMode === 'image' ? `Ask ${persona.name} for a photo...` : 'Type a message'
+            isRRatedBlocked
+              ? 'R-rated persona restricted to ages 18+'
+              : composerMode === 'image'
+                ? `Ask ${persona.name} for a photo...`
+                : 'Type a message'
           }
-          className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-[#2a3942] text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none"
+          className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-[#2a3942] text-base sm:text-sm text-[#e9edef] placeholder-[#8696a0] focus:outline-none disabled:opacity-50"
         />
 
         <button
           type="submit"
-          disabled={!input.trim() || streamingText !== null || isSendingPhoto}
+          disabled={isRRatedBlocked || !input.trim() || streamingText !== null || isSendingPhoto}
           className="w-11 h-11 rounded-full bg-[#00a884] hover:bg-[#029070] text-[#111b21] flex items-center justify-center transition disabled:opacity-45 shrink-0 shadow"
           aria-label="Send"
         >

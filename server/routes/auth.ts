@@ -33,6 +33,7 @@ const registerSchema = z.object({
   password: z.string().min(6).max(128),
   display_name: z.string().trim().min(1).max(48),
   gender: genderEnum,
+  age: z.number().int().min(13).max(120).default(18),
 });
 
 const loginSchema = z.object({
@@ -43,6 +44,7 @@ const loginSchema = z.object({
 const profileSchema = z.object({
   display_name: z.string().trim().min(1).max(48).optional(),
   gender: genderEnum.optional(),
+  age: z.number().int().min(13).max(120).optional(),
   preferred_theme: themeEnum.nullable().optional(),
 });
 
@@ -90,7 +92,7 @@ export function createAuthRouter(db: DbClient): Router {
       return;
     }
 
-    const { username, email, password, display_name, gender } = parsed.data;
+    const { username, email, password, display_name, gender, age } = parsed.data;
     const normalizedUsername = username.toLowerCase();
     const normalizedEmail = email.toLowerCase();
 
@@ -110,9 +112,9 @@ export function createAuthRouter(db: DbClient): Router {
 
     await db.execute(
       `INSERT INTO users (
-        id, username, email, password_hash, display_name, gender, role,
+        id, username, email, password_hash, display_name, gender, age, role,
         token_quota, tokens_used, image_credits_quota, image_credits_used, is_active, created_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, 'user', $7, 0, $8, 0, 1, $9)`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'user', $8, 0, $9, 0, 1, $10)`,
       [
         id,
         normalizedUsername,
@@ -120,6 +122,7 @@ export function createAuthRouter(db: DbClient): Router {
         hashPassword(password),
         display_name,
         gender,
+        age,
         settings.default_user_token_quota,
         settings.default_image_quota,
         now,
@@ -132,6 +135,7 @@ export function createAuthRouter(db: DbClient): Router {
       userId: id,
       username: normalizedUsername,
       gender,
+      age,
       defaultTheme: settings.default_theme ?? 'whatsapp',
     });
     res.status(201).json({
@@ -211,6 +215,11 @@ export function createAuthRouter(db: DbClient): Router {
     if (parsed.data.gender !== undefined && parsed.data.gender !== user.gender) {
       log.warn('Blocked locked gender change attempt', { userId: user.id });
       res.status(403).json({ error: 'Gender cannot be changed after signup.' });
+      return;
+    }
+    if (parsed.data.age !== undefined && parsed.data.age !== (user.age ?? 18)) {
+      log.warn('Blocked locked age change attempt', { userId: user.id });
+      res.status(403).json({ error: 'Age cannot be changed after signup.' });
       return;
     }
 

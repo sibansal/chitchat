@@ -19,18 +19,19 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
 1. **Auth View (`AuthView.tsx`)**:
    - Shows the configured app branding (`app_name`, `app_tagline`, and custom `app_logo_url` or default icon).
    - Supports Sign In and Sign Up tabs without demo login buttons.
-   - Sign Up asks for display name, username, email, password, and **gender**, with a clear note that gender cannot be changed after signup (`PATCH /api/auth/profile` returns HTTP `403` on gender change).
+   - Sign Up asks for display name, username, email, **age** (`13` to `120`), password, and **gender**, with a clear note that age and gender cannot be changed after signup (`PATCH /api/auth/profile` returns HTTP `403` on age or gender change).
 2. **Persona Picker (`PersonaPicker.tsx`)**:
    - Opens as a full-screen contact sheet on mobile and a modal on desktop.
    - Shows India-based personas with circular portrait photos (`PersonaAvatar.tsx`), matched by gender (`man` -> women, `woman` -> men, `trans` -> men) plus custom user personas.
    - Prevents duplicate chats with the same AI (`POST /api/chats` returns the previous chat, and the picker redirects straight to it).
    - Includes a **Create** form for custom personalities, a **Show Anyone** toggle, a **Reset DP** action, and a **Random** button.
+   - Shows R-Rated (`18+`) badges and locks chat creation for under-`18` users on R-rated personalities (also omitted from **Random** pick for `<18` accounts).
    - Lets the user choose `Safe` (`censored`) or `Private` mode before starting (disabled when persona `age < 18`; shows a temporary-deletion confirmation note before entering `Private` mode).
 3. **Chat Workspace (`ChatSidebar.tsx` + `ChatWindow.tsx` + `UserSettingsModal.tsx` + `PersonaProfileDrawer.tsx`)**:
    - On mobile, shows the full-screen WhatsApp chat list (`ChatSidebar.tsx`) with search, mode filters (`All`, `Safe`, `Private`), and a floating green new-chat button.
    - Selecting a chat opens the full-screen `ChatWindow.tsx` with a mobile back arrow (`ArrowLeft`).
    - On desktop (`md:` and up), shows the classic two-pane WhatsApp Web split layout and lets the user hide and show the left sidebar.
-   - Places token usage, image credit quotas, account details, theme customization (`App Default`, `WhatsApp Dark`, `Liquid Glass`), and the locked gender note inside `UserSettingsModal.tsx`.
+   - Places token usage, image credit quotas, account details, theme customization (`App Default`, `WhatsApp Dark`, `Liquid Glass`), and the locked age and gender notice inside `UserSettingsModal.tsx`.
    - Opens `PersonaProfileDrawer.tsx` like WhatsApp Contact Info when the user clicks the AI DP (or name header), showing large DP, About/bio, personality traits, custom DP reset, and mode details.
    - Messages render on the dark doodle wallpaper (`.wa-wallpaper`) with bubble tails, timestamps, blue read ticks (`CheckCheck`), and one-by-one message deletion (`DELETE /api/chats/:id/messages/:messageId` with `ConfirmDialog.tsx`).
    - For under-`18` personalities, blocked text or photo requests show only a Safety Warning banner in chat (`warning` state) with no persona reply bubble.
@@ -51,7 +52,7 @@ All screens, forms, inputs, cards, tabs, and modal dialogs use `100dvh` height w
    - Accessible only to users with `role = 'admin'`.
    - Adapts across all tabs, cards, tables, forms, inputs, and buttons for both `WhatsApp Dark` and `Liquid Glass` themes.
    - Tab 1: **AI API Configs, Default Theme & App Branding** — set the global default theme on app open (`WhatsApp Dark` or `Liquid Glass`), customize app name, tagline, logo, and favicon, and create, edit, delete (with Yes/No confirmation), test, and activate multiple Chat and Image API configs with size presets, separate safe/private prompt appends and negative prompts, `Allow Persona`, `Keep Face Same`, `Apply Phi 1.618 Beauty Ratio`, custom JSON params, and custom HTTP headers.
-   - Tab 2: **AI Personas (`AdminPersonasTab.tsx`)** — list existing personalities, delete any personality (with Yes/No confirmation), fill the form using an optional prompt and Random Dice generator (Text Chat API + Image API), regenerate portrait photos, and save new global personalities.
+   - Tab 2: **AI Personas (`AdminPersonasTab.tsx`)** — list existing personalities, click any card or edit button to update an existing personality (`PUT /api/admin/personas/:id`, including R-rated status), delete any personality (with Yes/No confirmation), fill the form using an optional prompt and Random Dice generator (Text Chat API + Image API), regenerate portrait photos, and save global personalities.
    - Tab 3: **Tokens & Quotas** — inspect user token usage, adjust quotas, reset counters, and manage API access tokens.
    - Tab 4: **Users & Guardrails** — toggle user active state, switch roles, and test guardrail rules live.
 8. **Delete Confirmation (`ConfirmDialog.tsx`)**:

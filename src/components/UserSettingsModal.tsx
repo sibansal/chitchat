@@ -107,7 +107,14 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               )}
             </div>
 
-            <div className="pt-3 border-t border-[#2a3942]">
+            <div className="pt-3 border-t border-[#2a3942] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#aebac1]">Age</span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111b21] border border-[#2a3942] text-xs font-semibold text-[#e9edef]">
+                  <Lock className="w-3 h-3 text-[#8696a0]" />
+                  {user.age ?? 18} years
+                </span>
+              </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#aebac1]">Gender</span>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111b21] border border-[#2a3942] text-xs font-semibold text-[#e9edef]">
@@ -115,8 +122,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                   {GENDER_LABELS[user.gender] ?? user.gender}
                 </span>
               </div>
-              <p className="text-[11px] text-[#ffd279] mt-1.5">
-                Note: Your gender is locked and cannot be changed after signup.
+              <p className="text-[11px] text-[#ffd279]">
+                Note: Your age and gender are locked and cannot be changed after signup.
               </p>
             </div>
           </div>

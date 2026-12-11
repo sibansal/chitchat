@@ -122,6 +122,7 @@ const adminCreatePersonaSchema = z.object({
   name: z.string().trim().min(2).max(48),
   persona_gender: z.enum(['woman', 'man', 'trans', 'non_binary']),
   age: z.number().int().min(13).max(120).default(24),
+  is_r_rated: z.boolean().default(false),
   tagline: z.string().trim().min(2).max(120),
   bio: z.string().trim().min(4).max(800),
   traits: z.array(z.string().trim().min(1).max(28)).max(8).default([]),
@@ -132,6 +133,40 @@ const adminCreatePersonaSchema = z.object({
   accent_color: z.string().trim().max(24).default('#00a884'),
   avatar_url: z.string().trim().max(2000000).default(''),
 });
+
+const adminUpdatePersonaSchema = adminCreatePersonaSchema.partial();
+
+function resolveTargetUserGenders(
+  personaGender: 'woman' | 'man' | 'trans' | 'non_binary'
+): string[] {
+  if (personaGender === 'woman') return ['man', 'non_binary', 'prefer_not_to_say'];
+  if (personaGender === 'man') return ['woman', 'trans', 'non_binary', 'prefer_not_to_say'];
+  return ['man', 'woman', 'trans', 'non_binary', 'prefer_not_to_say'];
+}
+
+function formatAdminPersona(
+  row: PersonaRecord,
+  creatorUsername: string | null = null
+) {
+  return {
+    id: row.id,
+    name: row.name,
+    tagline: row.tagline,
+    bio: row.bio,
+    avatar_emoji: row.avatar_emoji,
+    avatar_url: row.avatar_url,
+    face_description: row.face_description,
+    accent_color: row.accent_color,
+    persona_gender: row.persona_gender,
+    age: row.age ?? 24,
+    is_r_rated: Boolean(row.is_r_rated),
+    traits: JSON.parse(row.traits_json),
+    system_prompt: row.system_prompt,
+    opener_message: row.opener_message,
+    created_by_user_id: row.created_by_user_id ?? null,
+    creator_username: creatorUsername,
+  };
+}
 
 const generatePersonaSchema = z.object({
   prompt: z.string().trim().max(500).optional(),
@@ -736,23 +771,7 @@ export function createAdminRouter(db: DbClient): Router {
     );
 
     res.json({
-      personas: rows.map((r) => ({
-        id: r.id,
-        name: r.name,
-        tagline: r.tagline,
-        bio: r.bio,
-        avatar_emoji: r.avatar_emoji,
-        avatar_url: r.avatar_url,
-        face_description: r.face_description,
-        accent_color: r.accent_color,
-        persona_gender: r.persona_gender,
-        age: r.age ?? 24,
-        traits: JSON.parse(r.traits_json),
-        system_prompt: r.system_prompt,
-        opener_message: r.opener_message,
-        created_by_user_id: r.created_by_user_id ?? null,
-        creator_username: r.creator_username ?? null,
-      })),
+      personas: rows.map((r) => formatAdminPersona(r, r.creator_username ?? null)),
     });
   });
 
@@ -764,6 +783,11 @@ export function createAdminRouter(db: DbClient): Router {
     }
 
     const d = parsed.data;
+    if (d.age < 18 && d.is_r_rated) {
+      res.status(400).json({ error: 'Under-18 personas cannot be marked as R-rated.' });
+      return;
+    }
+
     const id = makePersonaSlug(d.name);
     const traits = d.traits.length > 0 ? d.traits : [d.persona_gender, 'Conversational'];
     const systemPrompt =
@@ -772,19 +796,14 @@ export function createAdminRouter(db: DbClient): Router {
     const opener =
       d.opener_message ||
       `Hey! Just wrapped up my afternoon and felt like texting. How is your day treating you?`;
-    const targetGenders =
-      d.persona_gender === 'woman'
-        ? ['man', 'non_binary', 'prefer_not_to_say']
-        : d.persona_gender === 'man'
-          ? ['woman', 'trans', 'non_binary', 'prefer_not_to_say']
-          : ['man', 'woman', 'trans', 'non_binary', 'prefer_not_to_say'];
+    const targetGenders = resolveTargetUserGenders(d.persona_gender);
 
     await db.execute(
       `INSERT INTO personalities (
         id, name, tagline, bio, avatar_emoji, avatar_url, face_description, accent_color,
-        persona_gender, age, target_user_genders, traits_json,
+        persona_gender, age, is_r_rated, target_user_genders, traits_json,
         system_prompt, opener_message, playful_deflections_json, created_by_user_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULL)`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULL)`,
       [
         id,
         d.name,
@@ -796,6 +815,7 @@ export function createAdminRouter(db: DbClient): Router {
         d.accent_color,
         d.persona_gender,
         d.age,
+        d.is_r_rated ? 1 : 0,
         JSON.stringify(targetGenders),
         JSON.stringify(traits),
         systemPrompt,
@@ -809,25 +829,118 @@ export function createAdminRouter(db: DbClient): Router {
       personaId: created.id,
       name: created.name,
       age: created.age,
+      isRRated: Boolean(created.is_r_rated),
     });
     res.status(201).json({
-      persona: {
-        id: created.id,
-        name: created.name,
-        tagline: created.tagline,
-        bio: created.bio,
-        avatar_emoji: created.avatar_emoji,
-        avatar_url: created.avatar_url,
-        face_description: created.face_description,
-        accent_color: created.accent_color,
-        persona_gender: created.persona_gender,
-        age: created.age ?? 24,
-        traits: JSON.parse(created.traits_json),
-        system_prompt: created.system_prompt,
-        opener_message: created.opener_message,
-        created_by_user_id: null,
-        creator_username: null,
-      },
+      persona: formatAdminPersona(created, null),
+    });
+  });
+
+  router.put('/personas/:id', async (req, res) => {
+    const parsed = adminUpdatePersonaSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid persona update.' });
+      return;
+    }
+
+    const targetId = String(req.params.id);
+    const existing = await db.queryOne<PersonaRecord & { creator_username: string | null }>(
+      `SELECT p.*, u.username AS creator_username
+       FROM personalities p
+       LEFT JOIN users u ON u.id = p.created_by_user_id
+       WHERE p.id = $1`,
+      [targetId]
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Persona not found.' });
+      return;
+    }
+
+    const p = parsed.data;
+    const nextAge = p.age ?? existing.age ?? 24;
+    const nextIsRRated =
+      p.is_r_rated !== undefined ? p.is_r_rated : Boolean(existing.is_r_rated);
+
+    if (nextAge < 18 && nextIsRRated) {
+      res.status(400).json({ error: 'Under-18 personas cannot be marked as R-rated.' });
+      return;
+    }
+
+    const nextName = p.name ?? existing.name;
+    const nextGender = p.persona_gender ?? existing.persona_gender;
+    const nextTagline = p.tagline ?? existing.tagline;
+    const nextBio = p.bio ?? existing.bio;
+    const nextTraits =
+      p.traits !== undefined
+        ? p.traits.length > 0
+          ? p.traits
+          : [nextGender, 'Conversational']
+        : (JSON.parse(existing.traits_json) as string[]);
+    const nextFaceDesc = p.face_description ?? existing.face_description;
+    const nextSystemPrompt =
+      p.system_prompt !== undefined
+        ? p.system_prompt || existing.system_prompt
+        : existing.system_prompt;
+    const nextOpener =
+      p.opener_message !== undefined
+        ? p.opener_message || existing.opener_message
+        : existing.opener_message;
+    const nextEmoji = p.avatar_emoji ?? existing.avatar_emoji;
+    const nextAccent = p.accent_color ?? existing.accent_color;
+    const nextAvatarUrl = p.avatar_url ?? existing.avatar_url;
+    const nextTargetGenders = resolveTargetUserGenders(nextGender);
+    const nextDeflections =
+      nextAge !== existing.age
+        ? JSON.stringify(buildPersonaDeflections(nextAge))
+        : existing.playful_deflections_json;
+
+    await db.execute(
+      `UPDATE personalities SET
+        name = $1,
+        tagline = $2,
+        bio = $3,
+        avatar_emoji = $4,
+        avatar_url = $5,
+        face_description = $6,
+        accent_color = $7,
+        persona_gender = $8,
+        age = $9,
+        is_r_rated = $10,
+        target_user_genders = $11,
+        traits_json = $12,
+        system_prompt = $13,
+        opener_message = $14,
+        playful_deflections_json = $15
+      WHERE id = $16`,
+      [
+        nextName,
+        nextTagline,
+        nextBio,
+        nextEmoji,
+        nextAvatarUrl,
+        nextFaceDesc,
+        nextAccent,
+        nextGender,
+        nextAge,
+        nextIsRRated ? 1 : 0,
+        JSON.stringify(nextTargetGenders),
+        JSON.stringify(nextTraits),
+        nextSystemPrompt,
+        nextOpener,
+        nextDeflections,
+        existing.id,
+      ]
+    );
+
+    const updated = (await getPersonaById(db, existing.id))!;
+    log.info('Admin updated persona', {
+      personaId: updated.id,
+      name: updated.name,
+      age: updated.age,
+      isRRated: Boolean(updated.is_r_rated),
+    });
+    res.json({
+      persona: formatAdminPersona(updated, existing.creator_username ?? null),
     });
   });
 
@@ -958,6 +1071,7 @@ export function createAdminRouter(db: DbClient): Router {
         accent_color: '#00a884',
         persona_gender: personaGender,
         age,
+        is_r_rated: 0,
         target_user_genders: '[]',
         traits_json: JSON.stringify(traits),
         system_prompt: systemPrompt,
@@ -981,6 +1095,7 @@ export function createAdminRouter(db: DbClient): Router {
         name,
         persona_gender: personaGender,
         age,
+        is_r_rated: false,
         tagline,
         bio,
         traits: traits.length > 0 ? traits : ['Warm', 'Witty', 'Spontaneous'],
@@ -1026,6 +1141,7 @@ export function createAdminRouter(db: DbClient): Router {
       accent_color: '#00a884',
       persona_gender: d.persona_gender,
       age: 24,
+      is_r_rated: 0,
       target_user_genders: '[]',
       traits_json: '[]',
       system_prompt: '',

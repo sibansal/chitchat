@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Dices, Image as ImageIcon, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
+import { Dices, Image as ImageIcon, Loader2, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { adminApi } from '../api/client';
 import type { AdminPersona } from '../types';
 import { PersonaAvatar } from './PersonaAvatar';
@@ -28,9 +28,11 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
   const [generatingAll, setGeneratingAll] = useState(false);
   const [generatingPhoto, setGeneratingPhoto] = useState(false);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [gender, setGender] = useState<'woman' | 'man' | 'trans' | 'non_binary'>('woman');
   const [age, setAge] = useState<number>(24);
+  const [isRRated, setIsRRated] = useState(false);
   const [tagline, setTagline] = useState('');
   const [bio, setBio] = useState('');
   const [traitsInput, setTraitsInput] = useState('');
@@ -62,9 +64,11 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
   }, []);
 
   function resetForm() {
+    setEditingId(null);
     setName('');
     setGender('woman');
     setAge(24);
+    setIsRRated(false);
     setTagline('');
     setBio('');
     setTraitsInput('');
@@ -74,6 +78,25 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
     setEmoji('✨');
     setAccentColor('#00a884');
     setAvatarUrl('');
+    setStatusMsg(null);
+    setErrorMsg(null);
+  }
+
+  function startEditPersona(p: AdminPersona) {
+    setEditingId(p.id);
+    setName(p.name);
+    setGender(p.persona_gender);
+    setAge(p.age ?? 24);
+    setIsRRated(Boolean(p.is_r_rated) && (p.age ?? 24) >= 18);
+    setTagline(p.tagline);
+    setBio(p.bio);
+    setTraitsInput(p.traits.join(', '));
+    setFaceDesc(p.face_description ?? '');
+    setSystemPrompt(p.system_prompt ?? '');
+    setOpenerMessage(p.opener_message ?? '');
+    setEmoji(p.avatar_emoji || '✨');
+    setAccentColor(p.accent_color || '#00a884');
+    setAvatarUrl(p.avatar_url ?? '');
     setStatusMsg(null);
     setErrorMsg(null);
   }
@@ -88,6 +111,7 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
       setName(d.name);
       setGender(d.persona_gender);
       setAge(d.age ?? 25);
+      setIsRRated(Boolean(d.is_r_rated) && (d.age ?? 25) >= 18);
       setTagline(d.tagline);
       setBio(d.bio);
       setTraitsInput(d.traits.join(', '));
@@ -144,10 +168,12 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
         .filter(Boolean)
         .slice(0, 8);
 
-      const res = await adminApi.createPersona({
+      const safeAge = Math.max(13, Math.min(120, Math.round(age || 24)));
+      const payload = {
         name: name.trim(),
         persona_gender: gender,
-        age: Math.max(13, Math.min(120, Math.round(age || 24))),
+        age: safeAge,
+        is_r_rated: safeAge >= 18 ? isRRated : false,
         tagline: tagline.trim(),
         bio: bio.trim(),
         traits,
@@ -157,11 +183,19 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
         avatar_emoji: emoji.trim() || '✨',
         accent_color: accentColor,
         avatar_url: avatarUrl.trim(),
-      });
+      };
 
-      resetForm();
-      setStatusMsg(`Added "${res.persona.name}" to personalities.`);
-      await loadPersonas();
+      if (editingId) {
+        const res = await adminApi.updatePersona(editingId, payload);
+        await loadPersonas();
+        startEditPersona(res.persona);
+        setStatusMsg(`Updated "${res.persona.name}".`);
+      } else {
+        const res = await adminApi.createPersona(payload);
+        resetForm();
+        setStatusMsg(`Added "${res.persona.name}" to personalities.`);
+        await loadPersonas();
+      }
       onPersonasChanged();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not save persona.');
@@ -176,6 +210,9 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
       message: `Are you sure you want to delete "${persona.name}" and its chats?`,
       onConfirm: async () => {
         await adminApi.deletePersona(persona.id);
+        if (editingId === persona.id) {
+          resetForm();
+        }
         await loadPersonas();
         onPersonasChanged();
       },
@@ -207,7 +244,10 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
             personas.map((p) => (
               <div
                 key={p.id}
-                className="p-3.5 rounded-xl bg-[#202c33] border border-[#2a3942] flex items-start justify-between gap-3"
+                onClick={() => startEditPersona(p)}
+                className={`p-3.5 rounded-xl bg-[#202c33] border flex items-start justify-between gap-3 cursor-pointer transition ${
+                  editingId === p.id ? 'border-[#00a884]' : 'border-[#2a3942] hover:border-[#3b4a54]'
+                }`}
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <PersonaAvatar
@@ -232,6 +272,11 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
                           Safe only (&lt;18)
                         </span>
                       )}
+                      {p.is_r_rated && (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-[10px] text-rose-300 font-semibold">
+                          R-Rated (18+)
+                        </span>
+                      )}
                       <span className="px-1.5 py-0.5 rounded bg-[#005c4b] text-[10px] text-[#e9edef]">
                         {p.creator_username ? `@${p.creator_username}` : 'Global'}
                       </span>
@@ -240,15 +285,26 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => requestDeletePersona(p)}
-                  className="p-1.5 rounded-lg bg-[#111b21] border border-[#2a3942] text-[#8696a0] hover:text-rose-400 shrink-0 transition"
-                  title="Delete personality"
-                  aria-label={`Delete ${p.name}`}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => startEditPersona(p)}
+                    className="p-1.5 rounded-lg bg-[#111b21] border border-[#2a3942] text-[#8696a0] hover:text-[#00a884] transition"
+                    title="Edit personality"
+                    aria-label={`Edit ${p.name}`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => requestDeletePersona(p)}
+                    className="p-1.5 rounded-lg bg-[#111b21] border border-[#2a3942] text-[#8696a0] hover:text-rose-400 transition"
+                    title="Delete personality"
+                    aria-label={`Delete ${p.name}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -298,6 +354,20 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
           onSubmit={handleSavePersona}
           className="p-5 sm:p-6 rounded-2xl bg-[#111b21] border border-[#2a3942] space-y-4"
         >
+          <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#2a3942]">
+            <h3 className="text-sm font-bold text-[#e9edef]">
+              {editingId ? `Edit "${name || 'Personality'}"` : 'Create New Personality'}
+            </h3>
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-xs text-[#8696a0] hover:text-[#e9edef]"
+              >
+                Cancel Edit
+              </button>
+            )}
+          </div>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <PersonaAvatar
@@ -388,11 +458,29 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
                 min={13}
                 max={120}
                 value={age}
-                onChange={(e) => setAge(Number(e.target.value))}
+                onChange={(e) => {
+                  const nextAge = Number(e.target.value);
+                  setAge(nextAge);
+                  if (nextAge < 18) setIsRRated(false);
+                }}
                 className={inputCls}
               />
             </div>
           </div>
+
+          <label className="flex items-center gap-2 text-xs text-[#e9edef] cursor-pointer">
+            <input
+              type="checkbox"
+              disabled={age < 18}
+              checked={age >= 18 && isRRated}
+              onChange={(e) => setIsRRated(e.target.checked)}
+              className="accent-rose-500"
+            />
+            <span>
+              R-Rated Personality (blocks users under 18 from chatting)
+              {age < 18 ? ' — unavailable for under-18 personas' : ''}
+            </span>
+          </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
@@ -493,14 +581,25 @@ export const AdminPersonasTab: React.FC<AdminPersonasTabProps> = ({
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21] transition disabled:opacity-50"
-          >
-            <Save className="w-4 h-4" />
-            {saving ? 'Saving...' : 'Save Personality'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00a884] hover:bg-[#029070] text-xs font-semibold text-[#111b21] transition disabled:opacity-50"
+            >
+              <Save className="w-4 h-4" />
+              {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Personality'}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="px-4 py-2.5 rounded-full bg-[#2a3942] hover:bg-[#3b4a54] text-xs font-semibold text-[#e9edef]"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
       </div>
     </div>

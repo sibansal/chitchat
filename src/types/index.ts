@@ -10,6 +10,7 @@ export interface User {
   email: string;
   display_name: string;
   gender: Gender;
+  age?: number;
   role: UserRole;
   preferred_theme?: AppTheme | null;
   token_quota: number;
@@ -30,6 +31,7 @@ export interface Persona {
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
   age: number;
+  is_r_rated?: boolean;
   target_user_genders: string[];
   traits: string[];
   opener_message?: string;
@@ -191,6 +193,7 @@ export interface AdminPersona {
   accent_color: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
   age: number;
+  is_r_rated?: boolean;
   traits: string[];
   system_prompt: string;
   opener_message: string;
@@ -202,6 +205,7 @@ export interface GeneratedPersonaDraft {
   name: string;
   persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
   age: number;
+  is_r_rated?: boolean;
   tagline: string;
   bio: string;
   traits: string[];

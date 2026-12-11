@@ -60,6 +60,7 @@ export const authApi = {
     password: string;
     display_name: string;
     gender: Gender;
+    age: number;
   }) {
     return apiFetch<{
       token: string;
@@ -90,6 +91,7 @@ export const authApi = {
   updateProfile(payload: {
     display_name?: string;
     gender?: Gender;
+    age?: number;
     preferred_theme?: AppTheme | null;
   }) {
     return apiFetch<{ user: User }>('/api/auth/profile', {
@@ -127,6 +129,7 @@ export const personasApi = {
     name: string;
     persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
     age?: number;
+    is_r_rated?: boolean;
     tagline: string;
     bio: string;
     traits: string[];
@@ -480,6 +483,7 @@ export const adminApi = {
     name: string;
     persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
     age?: number;
+    is_r_rated?: boolean;
     tagline: string;
     bio: string;
     traits: string[];
@@ -492,6 +496,29 @@ export const adminApi = {
   }) {
     return apiFetch<{ persona: AdminPersona }>('/api/admin/personas', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  updatePersona(
+    id: string,
+    payload: Partial<{
+      name: string;
+      persona_gender: 'woman' | 'man' | 'trans' | 'non_binary';
+      age: number;
+      is_r_rated: boolean;
+      tagline: string;
+      bio: string;
+      traits: string[];
+      face_description: string;
+      system_prompt: string;
+      opener_message: string;
+      avatar_emoji: string;
+      accent_color: string;
+      avatar_url: string;
+    }>
+  ) {
+    return apiFetch<{ persona: AdminPersona }>(`/api/admin/personas/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     });
   },

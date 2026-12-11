@@ -43,18 +43,22 @@ If a user chats with an `18+` persona in `censored` mode and asks for uncensored
 - **For `woman`**: Flirty, playful wink (example: *"Easy there, gorgeous — somebody might read over our shoulder in public mode! Open a Private Chat if you want the unfiltered version of me."*).
 - **For `non_binary` / `prefer_not_to_say`**: Charming, witty tease (example: *"Ooh, bold energy! We are on the PG channel right now though — switch to Private Chat if you want to take the filter off."*).
 
-## 3. Gender-Based Persona Matching and Custom Personas
+## 3. Age Lock, Gender Persona Matching, and Editing
 
-During sign-up, the app asks the user for their gender (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`) and locks that gender after signup.
-The persona picker applies these default rules:
+During sign-up, the app asks the user for their **age** (`13` to `120`) and **gender** (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`) and locks both after signup.
+If an admin marks a persona as **R-Rated** (`is_r_rated = 1`):
+- Users under `18` (`user.age < 18`) cannot select the persona in `PersonaPicker.tsx`, receive it from `/api/personas/random`, create a chat (`POST /api/chats` returns HTTP `403`), send messages, or create images with it.
+- Under-`18` personas (`persona.age < 18`) cannot be marked as R-rated (HTTP `400`).
+
+The persona picker applies these default matching rules:
 1. `man` matches `woman` personas by default.
 2. `woman` matches `man` personas by default.
 3. `trans` shows `man` personas by default.
 4. `non_binary` and `prefer_not_to_say` show all personas.
 5. **Show Anyone Toggle**: Lets any user view and pick from the full roster.
-6. **User Custom Personas**: Users can create and delete their own private custom personalities via `POST /api/personas` and `DELETE /api/personas/:id`.
-7. **Admin Global Personas and AI Dice Generator**: Admins manage all personalities in `AdminPanel.tsx` (`GET /api/admin/personas`, `POST /api/admin/personas`, `DELETE /api/admin/personas/:id`) and can generate both text fields and a portrait image from an optional prompt or random dice click (`POST /api/admin/personas/generate` and `POST /api/admin/personas/generate-image`).
-8. **Random Pick Button**: Selects one random persona from the active filtered list and starts a chat.
+6. **User Custom Personas**: Users can create and delete their own private custom personalities via `POST /api/personas` and `DELETE /api/personas/:id` (under-`18` users cannot create R-rated personas).
+7. **Admin Global Personas, Editing, and AI Dice Generator**: Admins list, create, edit (`PUT /api/admin/personas/:id`), and delete personalities in `AdminPanel.tsx` (`GET /api/admin/personas`, `POST /api/admin/personas`, `PUT /api/admin/personas/:id`, `DELETE /api/admin/personas/:id`) and can generate text fields and a portrait photo (`POST /api/admin/personas/generate` and `POST /api/admin/personas/generate-image`).
+8. **Random Pick Button**: Selects one random eligible persona from the active filtered list and starts a chat.
 
 ## 4. Seeded AI Personas (India-Based with Portrait Photos)
 

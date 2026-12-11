@@ -9,7 +9,7 @@ This document records the project plan, scope, and implementation status.
 3. **Multi-Provider Image APIs**: The backend connects to `drawthings` or `generic_image` endpoints (`/sdapi/v1/txt2img`, `/v1/images/generations`).
 4. **Compact Image Loader**: The UI shows `ImageLoadingCard` as a compact WhatsApp circular progress ring bubble (or compact blurred live preview) while an image generates.
 5. **Multi-User System**: Users sign up, sign in, and keep separate chat threads and token quotas.
-6. **User Gender Onboarding**: The app asks the user for their gender and filters AI personas based on that selection.
+6. **User Age and Gender Onboarding**: The app asks the user for their age (`13` to `120`) and gender at signup, locks both after signup, and filters AI personas based on gender.
 7. **Random AI Personas**: The app offers distinct AI characters and a random picker button.
 8. **Context Binding**: Users bind scenario descriptions, pinned facts, and reference notes to each chat thread.
 9. **Guardrails and Modes**: Every chat enforces hard safety guardrails. Users pick `censored` mode or `private` (uncensored) mode.
@@ -39,7 +39,7 @@ This document records the project plan, scope, and implementation status.
 
 ## 4. Verification Checklist
 
-- [x] User can register with permanent gender selection (note shown; gender locked after signup) and sign in.
+- [x] User can register with permanent age and gender selection (note shown; age and gender locked after signup) and sign in.
 - [x] Persona picker filters by user gender, supports random pick, and redirects to the existing chat instead of creating duplicate chats with the same AI.
 - [x] Desktop sidebar can be hidden and shown cleanly; token details live in User Settings; clicking AI DP opens WhatsApp-style Contact Info; messages can be deleted one by one.
 - [x] Chat streams natural replies from active Chat AI provider (`lmstudio` or `generic_chat`) with clear offline error messages.
@@ -49,7 +49,8 @@ This document records the project plan, scope, and implementation status.
 - [x] Hard safety guardrail blocks severe harm in both `censored` and `private` modes.
 - [x] Uncensored request inside `censored` chat triggers a playful, gender-tailored response.
 - [x] Private chat mode permits mature creative chat inside hard safety limits.
-- [x] Admin panel manages multiple Chat and Image API configs, AI personalities (with Random Dice + optional prompt AI generation and portrait photos), tokens, and guardrails.
+- [x] Admin panel manages multiple Chat and Image API configs, AI personalities (create, edit with R-rated toggle, delete, Random Dice + optional prompt AI generation, and portrait photos), tokens, and guardrails.
+- [x] Under-18 user accounts are blocked from starting chats, sending messages, or generating images with R-rated personalities.
 - [x] All screens, forms, tabs, inputs, and Admin Panel match WhatsApp Dark Mode colors and `Chitchat - I am all ears` branding with no demo login buttons.
 - [x] Yes/No confirmation modal (`ConfirmDialog`) protects delete actions on API configs, custom personas, facts, chats, and tokens.
 - [x] All 11 Vitest tests pass and Vite + TypeScript production build succeeds.

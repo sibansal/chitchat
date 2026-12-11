@@ -984,4 +984,156 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
 
     await db.close();
   });
+
+  it('asks user age at signup, allows admin persona editing, and blocks under-18 users from R-rated personas', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'admin', password: 'admin1234' });
+    const adminToken = adminLogin.body.token as string;
+
+    // 1. Register a 16-year-old minor user and a 22-year-old adult user; verify age lock
+    const teenSignup = await request(app).post('/api/auth/register').send({
+      username: 'kiran16',
+      email: 'kiran16@example.com',
+      password: 'password123',
+      display_name: 'Kiran',
+      gender: 'non_binary',
+      age: 16,
+    });
+    expect(teenSignup.status).toBe(201);
+    expect(teenSignup.body.user.age).toBe(16);
+    const teenToken = teenSignup.body.token as string;
+
+    const ageChangeAttempt = await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ age: 21 });
+    expect(ageChangeAttempt.status).toBe(403);
+
+    const adultSignup = await request(app).post('/api/auth/register').send({
+      username: 'sam22',
+      email: 'sam22@example.com',
+      password: 'password123',
+      display_name: 'Sam',
+      gender: 'non_binary',
+      age: 22,
+    });
+    expect(adultSignup.status).toBe(201);
+    expect(adultSignup.body.user.age).toBe(22);
+    const adultToken = adultSignup.body.token as string;
+
+    // 2. Admin creates an R-rated persona and verifies minor persona cannot be R-rated
+    const badMinorRRated = await request(app)
+      .post('/api/admin/personas')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Invalid Minor',
+        persona_gender: 'woman',
+        age: 16,
+        is_r_rated: true,
+        tagline: 'Should fail',
+        bio: 'Cannot be R-rated under 18.',
+      });
+    expect(badMinorRRated.status).toBe(400);
+
+    const createAdultRes = await request(app)
+      .post('/api/admin/personas')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Nisha Noir',
+        persona_gender: 'woman',
+        age: 26,
+        is_r_rated: false,
+        tagline: 'Late-night jazz bar poet',
+        bio: 'Writes dark smoky verses after midnight in Colaba.',
+        traits: ['Poetic', 'Edgy'],
+      });
+    expect(createAdultRes.status).toBe(201);
+    const personaId = createAdultRes.body.persona.id as string;
+
+    // Admin edits the existing persona via PUT /api/admin/personas/:id and sets it R-rated
+    const editRes = await request(app)
+      .put(`/api/admin/personas/${personaId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        tagline: 'After-hours Colaba cabaret host',
+        age: 27,
+        is_r_rated: true,
+      });
+    expect(editRes.status).toBe(200);
+    expect(editRes.body.persona.tagline).toBe('After-hours Colaba cabaret host');
+    expect(editRes.body.persona.age).toBe(27);
+    expect(editRes.body.persona.is_r_rated).toBe(true);
+
+    // 3. Teen user (<18) is blocked from chatting with the R-rated persona and random never picks it
+    const teenChatDeny = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ persona_id: personaId, mode: 'censored' });
+    expect(teenChatDeny.status).toBe(403);
+
+    for (let i = 0; i < 6; i += 1) {
+      const rnd = await request(app)
+        .get('/api/personas/random?all=true')
+        .set('Authorization', `Bearer ${teenToken}`);
+      expect(rnd.status).toBe(200);
+      expect(rnd.body.persona.is_r_rated).toBe(false);
+    }
+
+    // 4. Adult user (22) can create and chat with the R-rated persona
+    const adultChatRes = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${adultToken}`)
+      .send({ persona_id: personaId, mode: 'censored' });
+    expect(adultChatRes.status).toBe(201);
+
+    // 5. If teen user already had a chat with a persona before Admin toggled it to R-rated, messaging/images are blocked
+    const createBeforeRRated = await request(app)
+      .post('/api/admin/personas')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Vikram Midnight',
+        persona_gender: 'man',
+        age: 25,
+        is_r_rated: false,
+        tagline: 'Late night writer',
+        bio: 'Writes suspense thrillers.',
+      });
+    const vikramId = createBeforeRRated.body.persona.id as string;
+
+    const teenPreChat = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ persona_id: vikramId, mode: 'censored' });
+    expect(teenPreChat.status).toBe(201);
+    const existingChatId = teenPreChat.body.chat.id as string;
+
+    await request(app)
+      .put(`/api/admin/personas/${vikramId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ is_r_rated: true });
+
+    const blockedMsg = await request(app)
+      .post(`/api/chats/${existingChatId}/messages`)
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ content: 'hello' });
+    expect(blockedMsg.status).toBe(403);
+
+    const blockedImg = await request(app)
+      .post(`/api/chats/${existingChatId}/image`)
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ prompt: 'selfie' });
+    expect(blockedImg.status).toBe(403);
+
+    const skippedIdle = await request(app)
+      .post(`/api/chats/${existingChatId}/idle-ping`)
+      .set('Authorization', `Bearer ${teenToken}`);
+    expect(skippedIdle.status).toBe(200);
+    expect(skippedIdle.body.reason).toBe('r_rated_restricted');
+
+    await db.close();
+  });
 });

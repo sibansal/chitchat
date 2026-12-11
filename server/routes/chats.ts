@@ -84,6 +84,13 @@ const createImageSchema = z.object({
   prompt: z.string().trim().min(1).max(1000),
 });
 
+const R_RATED_RESTRICTION_MSG =
+  'This R-rated personality is restricted to users 18 and older.';
+
+function isRestrictedRRatedForUser(persona: PersonaRecord, user: PublicUser): boolean {
+  return Boolean(persona.is_r_rated) && (user.age ?? 18) < 18;
+}
+
 function writeSseEvent(res: { write: (chunk: string) => boolean }, event: string, data: unknown): void {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
@@ -265,6 +272,16 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
+    if (isRestrictedRRatedForUser(persona, req.user!)) {
+      log.warn('Blocked under-18 user from opening chat with R-rated persona', {
+        userId: req.user!.id,
+        userAge: req.user!.age,
+        personaId: persona.id,
+      });
+      res.status(403).json({ error: R_RATED_RESTRICTION_MSG });
+      return;
+    }
+
     if (parsed.data.mode === 'private' && (persona.age ?? 24) < 18) {
       log.warn('Blocked private chat creation for under-18 persona', {
         userId: req.user!.id,
@@ -368,6 +385,7 @@ export function createChatsRouter(db: DbClient): Router {
         accent_color: persona.accent_color,
         persona_gender: persona.persona_gender,
         age: persona.age ?? 24,
+        is_r_rated: Boolean(persona.is_r_rated),
         traits: JSON.parse(persona.traits_json),
         is_custom: Boolean(persona.created_by_user_id),
       },
@@ -556,6 +574,16 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    if (isRestrictedRRatedForUser(persona, user)) {
+      log.warn('Blocked under-18 user message to R-rated persona', {
+        chatId: chat.id,
+        userId: user.id,
+        userAge: user.age,
+        personaId: persona.id,
+      });
+      res.status(403).json({ error: R_RATED_RESTRICTION_MSG });
+      return;
+    }
     const minorChat = isMinorPersona(persona);
     const isPrivateTurn = chat.mode === 'private' && !minorChat ? 1 : 0;
 
@@ -965,6 +993,16 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    if (isRestrictedRRatedForUser(persona, user)) {
+      log.warn('Blocked under-18 user image request for R-rated persona', {
+        chatId: chat.id,
+        userId: user.id,
+        userAge: user.age,
+        personaId: persona.id,
+      });
+      res.status(403).json({ error: R_RATED_RESTRICTION_MSG });
+      return;
+    }
     const isPrivateTurn = chat.mode === 'private' && !isMinorPersona(persona) ? 1 : 0;
     const now = new Date().toISOString();
     const userMsgId = randomUUID();
@@ -1145,6 +1183,10 @@ export function createChatsRouter(db: DbClient): Router {
         : 'idle';
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    if (isRestrictedRRatedForUser(persona, user)) {
+      res.json({ skipped: true, reason: 'r_rated_restricted' });
+      return;
+    }
     const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
     const contextRow = await getChatContext(db, chat.id);
     const allRecent = await db.query<{

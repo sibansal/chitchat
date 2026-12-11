@@ -12,6 +12,7 @@ const createPersonaSchema = z.object({
   name: z.string().trim().min(2).max(48),
   persona_gender: z.enum(['woman', 'man', 'trans', 'non_binary']),
   age: z.number().int().min(13).max(120).default(24),
+  is_r_rated: z.boolean().default(false),
   tagline: z.string().trim().min(2).max(100),
   bio: z.string().trim().min(4).max(600),
   traits: z.array(z.string().trim().min(1).max(24)).max(6).default([]),
@@ -48,6 +49,7 @@ function formatPersona(row: PersonaRecord, userGender: Gender, userId: string) {
     accent_color: row.accent_color,
     persona_gender: row.persona_gender,
     age: row.age ?? 24,
+    is_r_rated: Boolean(row.is_r_rated),
     target_user_genders: targetGenders,
     traits,
     opener_message: row.opener_message,
@@ -88,11 +90,18 @@ export function createPersonasRouter(db: DbClient): Router {
   router.get('/random', requireAuth, async (req: AuthenticatedRequest, res) => {
     const includeAll = req.query.all === 'true';
     const activeGender = req.user!.gender;
+    const isMinorUser = (req.user!.age ?? 18) < 18;
     const rows = await db.query<PersonaRecord>(
       'SELECT * FROM personalities WHERE created_by_user_id IS NULL OR created_by_user_id = $1',
       [req.user!.id]
     );
-    const formatted = rows.map((r) => formatPersona(r, activeGender, req.user!.id));
+    const formatted = rows
+      .map((r) => formatPersona(r, activeGender, req.user!.id))
+      .filter((p) => !isMinorUser || !p.is_r_rated);
+    if (formatted.length === 0) {
+      res.status(404).json({ error: 'No eligible personalities available.' });
+      return;
+    }
     const pool = includeAll ? formatted : formatted.filter((p) => p.recommended);
     const candidates = pool.length > 0 ? pool : formatted;
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
@@ -107,6 +116,14 @@ export function createPersonasRouter(db: DbClient): Router {
     }
 
     const d = parsed.data;
+    if (d.age < 18 && d.is_r_rated) {
+      res.status(400).json({ error: 'Under-18 personas cannot be marked as R-rated.' });
+      return;
+    }
+    if (d.is_r_rated && (req.user!.age ?? 18) < 18) {
+      res.status(403).json({ error: 'Users under 18 cannot create R-rated personalities.' });
+      return;
+    }
     const id = `custom-${randomUUID()}`;
     const traits = d.traits.length > 0 ? d.traits : [d.persona_gender, 'Custom'];
     const systemPrompt =
@@ -143,9 +160,9 @@ export function createPersonasRouter(db: DbClient): Router {
     await db.execute(
       `INSERT INTO personalities (
         id, name, tagline, bio, avatar_emoji, avatar_url, face_description, accent_color,
-        persona_gender, age, target_user_genders, traits_json,
+        persona_gender, age, is_r_rated, target_user_genders, traits_json,
         system_prompt, opener_message, playful_deflections_json, created_by_user_id
-      ) VALUES ($1, $2, $3, $4, $5, '', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      ) VALUES ($1, $2, $3, $4, $5, '', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
       [
         id,
         d.name,
@@ -156,6 +173,7 @@ export function createPersonasRouter(db: DbClient): Router {
         d.accent_color,
         d.persona_gender,
         d.age,
+        d.is_r_rated ? 1 : 0,
         JSON.stringify(targetGenders),
         JSON.stringify(traits),
         systemPrompt,
