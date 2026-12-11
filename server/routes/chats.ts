@@ -230,8 +230,9 @@ export function createChatsRouter(db: DbClient): Router {
       FROM chats c
       JOIN personalities p ON p.id = c.persona_id
       WHERE c.user_id = $1
+        AND ($2 >= 18 OR COALESCE(p.is_r_rated, 0) = 0)
       ORDER BY c.updated_at DESC`,
-      [req.user!.id]
+      [req.user!.id, req.user!.age ?? 18]
     );
 
     const lastMessages = await db.query<{ chat_id: string; content: string }>(
@@ -363,6 +364,10 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
+    if (isRestrictedRRatedForUser(persona, req.user!)) {
+      res.status(403).json({ error: R_RATED_RESTRICTION_MSG });
+      return;
+    }
     if ((persona.age ?? 24) < 18 && chat.mode === 'private') {
       chat.mode = 'censored';
       await db.execute("UPDATE chats SET mode = 'censored' WHERE id = $1", [chat.id]);

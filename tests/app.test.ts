@@ -1068,7 +1068,23 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
     expect(editRes.body.persona.age).toBe(27);
     expect(editRes.body.persona.is_r_rated).toBe(true);
 
-    // 3. Teen user (<18) is blocked from chatting with the R-rated persona and random never picks it
+    // 3. Teen user (<18) does not see R-rated personas in lists/random and is blocked from chatting
+    const teenPersonaList = await request(app)
+      .get('/api/personas')
+      .set('Authorization', `Bearer ${teenToken}`);
+    expect(teenPersonaList.status).toBe(200);
+    expect(
+      teenPersonaList.body.personas.some((p: { id: string; is_r_rated?: boolean }) => p.id === personaId || p.is_r_rated)
+    ).toBe(false);
+
+    const adultPersonaList = await request(app)
+      .get('/api/personas')
+      .set('Authorization', `Bearer ${adultToken}`);
+    expect(adultPersonaList.status).toBe(200);
+    expect(
+      adultPersonaList.body.personas.some((p: { id: string; is_r_rated?: boolean }) => p.id === personaId && p.is_r_rated)
+    ).toBe(true);
+
     const teenChatDeny = await request(app)
       .post('/api/chats')
       .set('Authorization', `Bearer ${teenToken}`)
@@ -1115,6 +1131,17 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .put(`/api/admin/personas/${vikramId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ is_r_rated: true });
+
+    const teenChatList = await request(app)
+      .get('/api/chats')
+      .set('Authorization', `Bearer ${teenToken}`);
+    expect(teenChatList.status).toBe(200);
+    expect(teenChatList.body.chats.some((c: { id: string }) => c.id === existingChatId)).toBe(false);
+
+    const hiddenChatView = await request(app)
+      .get(`/api/chats/${existingChatId}`)
+      .set('Authorization', `Bearer ${teenToken}`);
+    expect(hiddenChatView.status).toBe(403);
 
     const blockedMsg = await request(app)
       .post(`/api/chats/${existingChatId}/messages`)

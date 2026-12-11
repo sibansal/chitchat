@@ -47,7 +47,7 @@ If a user chats with an `18+` persona in `censored` mode and asks for uncensored
 
 During sign-up, the app asks the user for their **age** (`13` to `120`) and **gender** (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`) and locks both after signup.
 If an admin marks a persona as **R-Rated** (`is_r_rated = 1`):
-- Users under `18` (`user.age < 18`) cannot select the persona in `PersonaPicker.tsx`, receive it from `/api/personas/random`, create a chat (`POST /api/chats` returns HTTP `403`), send messages, or create images with it.
+- Users under `18` (`user.age < 18`) do not see R-rated personas in `PersonaPicker.tsx`, `/api/personas`, `/api/personas/random`, or `/api/chats`, and cannot open threads, send messages, or create images with them (HTTP `403`).
 - Under-`18` personas (`persona.age < 18`) cannot be marked as R-rated (HTTP `400`).
 
 The persona picker applies these default matching rules:

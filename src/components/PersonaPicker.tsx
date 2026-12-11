@@ -138,12 +138,12 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
     await createChatForPersona(persona, mode);
   }
 
+  const visiblePersonas = userAge < 18 ? personas.filter((p) => !p.is_r_rated) : personas;
+
   async function pickRandomPersona() {
     setError(null);
     try {
-      const freshPool = personas.filter(
-        (p) => !existingChatByPersona.has(p.id) && !(p.is_r_rated && userAge < 18)
-      );
+      const freshPool = visiblePersonas.filter((p) => !existingChatByPersona.has(p.id));
       if (freshPool.length > 0) {
         const picked = freshPool[Math.floor(Math.random() * freshPool.length)];
         await startWithPersona(picked);
@@ -512,7 +512,7 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                   Loading personalities...
                 </div>
               ) : (
-                personas.map((p) => {
+                visiblePersonas.map((p) => {
                   const customDp = getUserPersonaDp(userId, p.id);
                   const existingChat = existingChatByPersona.get(p.id);
                   return (
@@ -596,29 +596,18 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
                       </div>
 
                       <div className="flex gap-2">
-                        {p.is_r_rated && userAge < 18 ? (
-                          <button
-                            type="button"
-                            disabled
-                            className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#111b21] border border-rose-500/30 text-rose-300/80 cursor-not-allowed inline-flex items-center justify-center gap-1.5"
-                          >
-                            <Lock className="w-3.5 h-3.5" />
-                            18+ Only (Locked)
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={creatingId === p.id}
-                            onClick={() => startWithPersona(p)}
-                            className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#2a3942] hover:bg-[#00a884] hover:text-[#111b21] text-[#e9edef] transition disabled:opacity-50"
-                          >
-                            {creatingId === p.id
-                              ? 'Opening...'
-                              : existingChat
-                                ? `Open Chat with ${p.name}`
-                                : `Message ${p.name}`}
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          disabled={creatingId === p.id}
+                          onClick={() => startWithPersona(p)}
+                          className="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#2a3942] hover:bg-[#00a884] hover:text-[#111b21] text-[#e9edef] transition disabled:opacity-50"
+                        >
+                          {creatingId === p.id
+                            ? 'Opening...'
+                            : existingChat
+                              ? `Open Chat with ${p.name}`
+                              : `Message ${p.name}`}
+                        </button>
                         {p.is_custom && (
                           <button
                             type="button"

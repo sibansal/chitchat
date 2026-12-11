@@ -66,14 +66,18 @@ export function createPersonasRouter(db: DbClient): Router {
     const queryGender = req.query.gender as Gender | undefined;
     const activeGender: Gender = queryGender ?? req.user!.gender;
     const onlyRecommended = req.query.onlyRecommended === 'true';
+    const isMinorUser = (req.user!.age ?? 18) < 18;
 
     const rows = await db.query<PersonaRecord>(
       `SELECT * FROM personalities
-       WHERE created_by_user_id IS NULL OR created_by_user_id = $1
+       WHERE (created_by_user_id IS NULL OR created_by_user_id = $1)
+         AND ($2 >= 18 OR COALESCE(is_r_rated, 0) = 0)
        ORDER BY CASE WHEN created_by_user_id IS NULL THEN 1 ELSE 0 END ASC, name ASC`,
-      [req.user!.id]
+      [req.user!.id, req.user!.age ?? 18]
     );
-    let mapped = rows.map((r) => formatPersona(r, activeGender, req.user!.id));
+    let mapped = rows
+      .map((r) => formatPersona(r, activeGender, req.user!.id))
+      .filter((p) => !isMinorUser || !p.is_r_rated);
 
     if (onlyRecommended) {
       mapped = mapped.filter((p) => p.recommended);
@@ -92,8 +96,10 @@ export function createPersonasRouter(db: DbClient): Router {
     const activeGender = req.user!.gender;
     const isMinorUser = (req.user!.age ?? 18) < 18;
     const rows = await db.query<PersonaRecord>(
-      'SELECT * FROM personalities WHERE created_by_user_id IS NULL OR created_by_user_id = $1',
-      [req.user!.id]
+      `SELECT * FROM personalities
+       WHERE (created_by_user_id IS NULL OR created_by_user_id = $1)
+         AND ($2 >= 18 OR COALESCE(is_r_rated, 0) = 0)`,
+      [req.user!.id, req.user!.age ?? 18]
     );
     const formatted = rows
       .map((r) => formatPersona(r, activeGender, req.user!.id))
