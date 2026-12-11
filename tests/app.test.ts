@@ -1216,4 +1216,60 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
 
     await db.close();
   });
+
+  it('seeds 24 Hindi-native personas with exact gender/age/R-rated counts and hides R-rated ones from minors', async () => {
+    const db = createTestDb();
+    const app = await createApp(db);
+
+    const adultRes = await request(app).post('/api/auth/register').send({
+      username: 'adultseedcheck',
+      email: 'adultseedcheck@example.com',
+      password: 'password123',
+      display_name: 'Adult Seed',
+      gender: 'prefer_not_to_say',
+      age: 24,
+    });
+    expect(adultRes.status).toBe(201);
+
+    const adultPersonas = await request(app)
+      .get('/api/personas')
+      .set('Authorization', `Bearer ${adultRes.body.token as string}`);
+    expect(adultPersonas.status).toBe(200);
+    const list = adultPersonas.body.personas as Array<{
+      id: string;
+      persona_gender: string;
+      age: number;
+      is_r_rated: boolean;
+      traits: string[];
+    }>;
+
+    expect(list).toHaveLength(24);
+    expect(list.every((p) => p.traits.includes('Hindi'))).toBe(true);
+    expect(list.filter((p) => p.persona_gender === 'man' && p.age >= 18 && !p.is_r_rated)).toHaveLength(7);
+    expect(list.filter((p) => p.persona_gender === 'woman' && p.age >= 18 && !p.is_r_rated)).toHaveLength(7);
+    expect(list.filter((p) => p.persona_gender === 'man' && p.age < 18 && !p.is_r_rated)).toHaveLength(2);
+    expect(list.filter((p) => p.persona_gender === 'woman' && p.age < 18 && !p.is_r_rated)).toHaveLength(2);
+    expect(list.filter((p) => p.persona_gender === 'woman' && p.is_r_rated)).toHaveLength(3);
+    expect(list.filter((p) => p.persona_gender === 'man' && p.is_r_rated)).toHaveLength(3);
+
+    const teenRes = await request(app).post('/api/auth/register').send({
+      username: 'teenseedcheck',
+      email: 'teenseedcheck@example.com',
+      password: 'password123',
+      display_name: 'Teen Seed',
+      gender: 'prefer_not_to_say',
+      age: 16,
+    });
+    expect(teenRes.status).toBe(201);
+
+    const teenPersonas = await request(app)
+      .get('/api/personas')
+      .set('Authorization', `Bearer ${teenRes.body.token as string}`);
+    expect(teenPersonas.status).toBe(200);
+    const teenList = teenPersonas.body.personas as Array<{ is_r_rated: boolean }>;
+    expect(teenList).toHaveLength(18);
+    expect(teenList.some((p) => p.is_r_rated)).toBe(false);
+
+    await db.close();
+  });
 });

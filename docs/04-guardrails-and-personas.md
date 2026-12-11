@@ -60,14 +60,14 @@ The persona picker applies these default matching rules:
 7. **Admin Global Personas, Editing, and AI Dice Generator**: Admins list, create, edit (`PUT /api/admin/personas/:id`), and delete personalities in `AdminPanel.tsx` (`GET /api/admin/personas`, `POST /api/admin/personas`, `PUT /api/admin/personas/:id`, `DELETE /api/admin/personas/:id`) and can generate text fields and a portrait photo (`POST /api/admin/personas/generate` and `POST /api/admin/personas/generate-image`).
 8. **Random Pick Button**: Selects one random eligible persona from the active filtered list and starts a chat.
 
-## 4. Seeded AI Personas (India-Based with Portrait Photos)
+## 4. Seeded AI Personas (24 Hindi-Native Profiles)
 
-The database seeds 8 India-based human-style personas (4 women and 4 men) with AI portrait photos in `public/avatars/`:
-1. **Aanya Sharma** (`woman`) — Bandra cafe baker in Mumbai, warm, teasing, adrak chai fan.
-2. **Rohan Kulkarni** (`man`) — Indiranagar sound producer in Bengaluru, dry wit, filter coffee nerd.
-3. **Meera Iyer** (`woman`) — Fort Kochi sketch artist, poetic, curious, monsoon rain lover.
-4. **Kabir Malhotra** (`man`) — Hauz Khas street photographer in Delhi, charming, midnight foodie.
-5. **Diya Kapoor** (`woman`) — Jaipur bookshop and pottery studio owner, sharp, film buff.
-6. **Arjun Nair** (`man`) — Anjuna surf coach and guitarist in Goa, laid-back, steady listener.
-7. **Zara Khan** (`woman`) — Pune midnight radio host, velvet calm, candid, poetry fan.
-8. **Vivaan Joshi** (`man`) — Hyderabad synth tinkerer, energetic, playful, biryani snob.
+The database seeds `24` Hindi-native personas (`ON CONFLICT (id) DO NOTHING`, preserving admin edits on restart):
+- **7 Adult Men (`is_r_rated = 0`, ages `24`–`31`)**: `rohan-kulkarni`, `kabir-malhotra`, `arjun-nair`, `vivaan-joshi`, `siddharth-verma`, `devansh-tiwari`, `nikhil-dubey`.
+- **7 Adult Women (`is_r_rated = 0`, ages `24`–`28`)**: `aanya-sharma`, `meera-iyer`, `diya-kapoor`, `zara-khan`, `kavya-mishra`, `tanya-saxena`, `aditi-chauhan`.
+- **2 Minor Boys (`is_r_rated = 0`, ages `16`–`17`)**: `aarav-sharma`, `ishaan-pandey` (strictly wholesome guardrails, no `Private Chat` hints).
+- **2 Minor Girls (`is_r_rated = 0`, ages `16`–`17`)**: `ananya-tripathi`, `riya-srivastava` (strictly wholesome guardrails, no `Private Chat` hints).
+- **3 R-Rated Women (`is_r_rated = 1`, ages `26`–`29`)**: `nisha-rathore`, `rhea-deshmukh`, `sana-qureshi` (hidden from under-`18` accounts).
+- **3 R-Rated Men (`is_r_rated = 1`, ages `29`–`31`)**: `vikramaditya-singh`, `armaan-sheikh`, `kunal-khanna` (hidden from under-`18` accounts).
+
+All `24` seed personas declare Hindi as their native language in `system_prompt` and use natural Hindi/Hinglish openers. `promptBuilder.ts` instructs models to reply in the persona's native language style while adapting smoothly if the user writes in Devanagari Hindi or English. The initial 8 adult personas include portrait photos in `public/avatars/`.

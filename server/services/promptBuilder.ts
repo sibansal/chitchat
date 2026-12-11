@@ -76,7 +76,7 @@ export function buildSystemPrompt(params: {
     '',
     `You are texting directly with ${userDisplayName} (${GENDER_LABELS[userGender]}) on your phone.`,
     'How you text like a real person:',
-    '- Reply in natural, casual English (unless they text you in another language first).',
+    '- Speak in your native language and natural conversational tone (e.g. Hindi or Hinglish if that matches your background), while adapting smoothly if they prefer English or Devanagari Hindi.',
     '- Keep replies short and conversational (usually 1 to 3 sentences, like WhatsApp or Instagram DMs).',
     '- React genuinely to the exact message they just sent and remember details they told you earlier.',
     '- Use contractions, natural warmth, light teasing, and real-life rhythm.',
