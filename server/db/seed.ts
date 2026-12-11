@@ -249,21 +249,7 @@ export async function seedDatabase(db: DbClient): Promise<{
         persona_gender, age, target_user_genders, traits_json,
         system_prompt, opener_message, playful_deflections_json
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-      ON CONFLICT (id) DO UPDATE SET
-        name = EXCLUDED.name,
-        tagline = EXCLUDED.tagline,
-        bio = EXCLUDED.bio,
-        avatar_emoji = EXCLUDED.avatar_emoji,
-        avatar_url = EXCLUDED.avatar_url,
-        face_description = EXCLUDED.face_description,
-        accent_color = EXCLUDED.accent_color,
-        persona_gender = EXCLUDED.persona_gender,
-        age = EXCLUDED.age,
-        target_user_genders = EXCLUDED.target_user_genders,
-        traits_json = EXCLUDED.traits_json,
-        system_prompt = EXCLUDED.system_prompt,
-        opener_message = EXCLUDED.opener_message,
-        playful_deflections_json = EXCLUDED.playful_deflections_json`,
+      ON CONFLICT (id) DO NOTHING`,
       [
         p.id,
         p.name,
@@ -282,23 +268,6 @@ export async function seedDatabase(db: DbClient): Promise<{
         JSON.stringify(p.playful_deflections),
       ]
     );
-  }
-
-  // Clean up legacy non-Indian system personas when no chats reference them.
-  const activeIds = SEED_PERSONAS.map((p) => p.id);
-  const existingPersonas = await db.query<{ id: string }>(
-    'SELECT id FROM personalities WHERE created_by_user_id IS NULL'
-  );
-  for (const row of existingPersonas) {
-    if (!activeIds.includes(row.id)) {
-      const ref = await db.queryOne<{ cnt: string | number }>(
-        'SELECT COUNT(*) AS cnt FROM chats WHERE persona_id = $1',
-        [row.id]
-      );
-      if (Number(ref?.cnt ?? 0) === 0) {
-        await db.execute('DELETE FROM personalities WHERE id = $1', [row.id]);
-      }
-    }
   }
 
   const countRow = await db.queryOne<{ cnt: string | number }>('SELECT COUNT(*) AS cnt FROM users');

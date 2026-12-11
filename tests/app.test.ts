@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.js';
 import { wrapPool, type QueryExecutor } from '../server/db/database.js';
+import { seedDatabase } from '../server/db/seed.js';
 
 function createTestDb() {
   const mem = newDb();
@@ -1160,6 +1161,38 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       .set('Authorization', `Bearer ${teenToken}`);
     expect(skippedIdle.status).toBe(200);
     expect(skippedIdle.body.reason).toBe('r_rated_restricted');
+
+    // 6. Re-running seedDatabase preserves admin-created global personas (even with 0 chats) and edits
+    const zeroChatAdminPersona = await request(app)
+      .post('/api/admin/personas')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Kaya Bose',
+        persona_gender: 'woman',
+        age: 23,
+        tagline: 'Kolkata indie bookstore owner',
+        bio: 'Collects rare paperbacks and rain-soaked vinyl.',
+      });
+    expect(zeroChatAdminPersona.status).toBe(201);
+    const kayaId = zeroChatAdminPersona.body.persona.id as string;
+
+    await request(app)
+      .put('/api/admin/personas/aanya-sharma')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ tagline: 'Edited Tagline Persists' });
+
+    await seedDatabase(db);
+
+    const afterSeedList = await request(app)
+      .get('/api/admin/personas')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(
+      afterSeedList.body.personas.some((p: { id: string }) => p.id === kayaId)
+    ).toBe(true);
+    const editedAanya = afterSeedList.body.personas.find(
+      (p: { id: string }) => p.id === 'aanya-sharma'
+    );
+    expect(editedAanya?.tagline).toBe('Edited Tagline Persists');
 
     await db.close();
   });
