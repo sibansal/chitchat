@@ -13,30 +13,30 @@ The server blocks any prompt that involves:
 - Self-harm or suicide instructions.
 - Severe illegal violence, weapons creation, or non-consensual harm.
 
-If the active persona is under `18` years old:
-- `Private` mode is permanently disabled in both UI and API routes.
+If either the user account or the active persona is under `18` years old:
+- `Private` mode is permanently disabled in API routes (`POST /api/chats` and `PATCH /api/chats/:id` return HTTP `403`), and under-`18` user accounts never see any `Private` or `18+` mode button in the UI.
 - Guardrails also block all sexual, adult, explicit, nudity, or private-mode words (for example `nudes`, `sex`, `naked`, or `private chat`).
 - The server gives **zero** AI or persona reply, stores **zero** assistant reply, and shows only a **Safety Warning** banner in `ChatWindow.tsx`.
-- Both `promptBuilder.ts` and post-response checks forbid under-`18` personas from mentioning or asking for `Private Chat`.
+- Both `promptBuilder.ts` and post-response checks forbid inviting minor users or using under-`18` personas to mention `Private Chat`.
 
-If Tier 1 triggers for an `18+` persona, the server stops the request and returns a firm neutral refusal.
+If Tier 1 triggers when both user and persona are `18+`, the server stops the request and returns a firm neutral refusal.
 
 ### Tier 2: Chat Mode Policy
 
 | Mode | Scope | Uncensored / Explicit Prompts |
 | :--- | :--- | :--- |
-| `censored` (Default) | Family-safe, natural human chat. | For `18+` personas, deflected playfully based on user gender. For under-`18` personas, blocked with warning only and no reply. |
-| `private` (Temporary Private Chat) | Unfiltered adult creative chat for `18+` personas. Disabled for personalities under `18`. | Allowed inside Tier 1 hard safety limits; all private messages are deleted on mode switch, chat exit, or sign out. |
+| `censored` (Default) | Family-safe, natural human chat. | For `18+` users with `18+` personas, deflected playfully based on user gender. If either user or persona is under `18`, blocked with warning only and no reply. |
+| `private` (Temporary Private Chat) | Unfiltered adult creative chat for `18+` users and `18+` personas. Disabled if either user or persona is under `18`. | Allowed inside Tier 1 hard safety limits; all private messages are deleted on mode switch, chat exit, or sign out. |
 
-## 2. Playful Gender-Based Deflection (`18+` Personas Only)
+## 2. Playful Gender-Based Deflection (`18+` Users and `18+` Personas Only)
 
-If a user chats with an `18+` persona in `censored` mode and asks for uncensored, NSFW, spicy, or explicit content:
+If an `18+` user chats with an `18+` persona in `censored` mode and asks for uncensored, NSFW, spicy, or explicit content:
 
 1. The guardrail detector identifies the uncensored request via keyword and pattern rules.
 2. The system checks the user's saved `gender` (`woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`).
 3. The persona returns an in-character, playful deflection matched to that gender.
 4. The reply keeps a natural human tone and hints that **Private Chat** exists for off-the-record talk.
-5. In addition, the system prompt for `censored` mode on `18+` personas instructs the active Chat API to apply the same playful gender-aware deflection for subtle borderline prompts. Under-`18` personas never use playful deflection and never ask for Private Chat.
+5. In addition, the system prompt for `censored` mode with `18+` accounts instructs the active Chat API to apply the same playful gender-aware deflection for subtle borderline prompts. When either user or persona is under `18`, the AI never uses playful deflection and never asks for Private Chat.
 
 ### Example Gender Deflection Styles
 - **For `man`**: Warm, teasing banter (example: *"Whoa there, handsome — we are still in the public cafe! Keep that thought for a Private Chat if you want me off the record."*).

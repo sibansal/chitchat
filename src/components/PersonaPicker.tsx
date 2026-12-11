@@ -123,8 +123,12 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
       return;
     }
 
-    if (mode === 'private' && (persona.age ?? 24) < 18) {
-      setError(`${persona.name} is under 18. Private mode is disabled; starting in Safe mode.`);
+    if (mode === 'private' && (userAge < 18 || (persona.age ?? 24) < 18)) {
+      setError(
+        userAge < 18
+          ? 'Private mode is not accessible for accounts under 18; starting in Safe mode.'
+          : `${persona.name} is under 18. Private mode is disabled; starting in Safe mode.`
+      );
       setMode('censored');
       await createChatForPersona(persona, 'censored');
       return;
@@ -444,33 +448,39 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
           </form>
         ) : (
           <>
-            <div className="px-4 sm:px-6 py-3 bg-[#111b21] border-b border-[#2a3942] grid grid-cols-1 md:grid-cols-3 gap-2.5 items-center">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMode('censored')}
-                  className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
-                    mode === 'censored'
-                      ? 'bg-[#00a884]/20 border-[#00a884] text-[#00a884]'
-                      : 'bg-[#202c33] border-[#2a3942] text-[#8696a0] hover:text-[#e9edef]'
-                  }`}
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  Safe
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('private')}
-                  className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
-                    mode === 'private'
-                      ? 'bg-[#00a884]/20 border-[#00a884] text-[#00a884]'
-                      : 'bg-[#202c33] border-[#2a3942] text-[#8696a0] hover:text-[#e9edef]'
-                  }`}
-                >
-                  <Lock className="w-4 h-4" />
-                  Private
-                </button>
-              </div>
+            <div
+              className={`px-4 sm:px-6 py-3 bg-[#111b21] border-b border-[#2a3942] grid grid-cols-1 ${
+                userAge >= 18 ? 'md:grid-cols-3' : 'md:grid-cols-2'
+              } gap-2.5 items-center`}
+            >
+              {userAge >= 18 && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMode('censored')}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
+                      mode === 'censored'
+                        ? 'bg-[#00a884]/20 border-[#00a884] text-[#00a884]'
+                        : 'bg-[#202c33] border-[#2a3942] text-[#8696a0] hover:text-[#e9edef]'
+                    }`}
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    Safe
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode('private')}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
+                      mode === 'private'
+                        ? 'bg-[#00a884]/20 border-[#00a884] text-[#00a884]'
+                        : 'bg-[#202c33] border-[#2a3942] text-[#8696a0] hover:text-[#e9edef]'
+                    }`}
+                  >
+                    <Lock className="w-4 h-4" />
+                    Private
+                  </button>
+                </div>
+              )}
 
               <input
                 type="text"
@@ -501,9 +511,11 @@ export const PersonaPicker: React.FC<PersonaPickerProps> = ({
             </div>
 
             <div className="px-4 sm:px-6 py-2 bg-[#0b141a]/60 border-b border-[#202c33] text-[11px] text-[#8696a0]">
-              {mode === 'censored'
-                ? 'Safe Mode: Friendly PG-13 chat. First photo you ask for becomes their DP in your browser.'
-                : 'Private Mode: Unfiltered mature creative chat inside hard safety rules.'}
+              {userAge < 18
+                ? 'Safe Mode: Family-friendly chat. First photo you ask for becomes their DP in your browser.'
+                : mode === 'censored'
+                  ? 'Safe Mode: Friendly PG-13 chat. First photo you ask for becomes their DP in your browser.'
+                  : 'Private Mode: Unfiltered mature creative chat inside hard safety rules.'}
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

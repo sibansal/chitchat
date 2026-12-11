@@ -216,7 +216,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ branding, onAuthenticated })
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-[#ffd279]">
-                  Note: Age and gender cannot be changed after signup. Users under 18 cannot access R-rated personas.
+                  Note: Age and gender cannot be changed after signup.
                 </p>
               </div>
             </>

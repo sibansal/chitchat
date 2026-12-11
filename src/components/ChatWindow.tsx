@@ -327,8 +327,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   function handleModeButtonClick(nextMode: ChatMode) {
     if (!chat || chat.mode === nextMode) return;
     if (nextMode === 'private') {
-      if (persona && persona.age < 18) {
-        setError('Private mode is not allowed for personalities under 18.');
+      if (userAge < 18 || (persona && persona.age < 18)) {
+        setError('Private mode is not allowed for users or personalities under 18.');
         return;
       }
       setConfirmPrivateMode(true);
@@ -585,7 +585,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <ShieldCheck className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Safe</span>
             </button>
-            {persona.age < 18 ? (
+            {userAge < 18 ? null : persona.age < 18 ? (
               <span
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium text-amber-300/80 cursor-not-allowed"
                 title="Private mode disabled for personalities under 18"

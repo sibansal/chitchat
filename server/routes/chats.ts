@@ -91,6 +91,10 @@ function isRestrictedRRatedForUser(persona: PersonaRecord, user: PublicUser): bo
   return Boolean(persona.is_r_rated) && (user.age ?? 18) < 18;
 }
 
+function isPrivateAllowed(persona: PersonaRecord, user: PublicUser): boolean {
+  return (persona.age ?? 24) >= 18 && (user.age ?? 18) >= 18;
+}
+
 function writeSseEvent(res: { write: (chunk: string) => boolean }, event: string, data: unknown): void {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
@@ -146,8 +150,9 @@ async function generateContextualPhotoAndCaption(params: {
     userId: user.id,
   });
 
+  const minorGuard = isMinorPersona(persona) || (user.age ?? 18) < 18;
   let caption = formatImageReplyOneLiner(captionOverride ?? '', prompt);
-  if (isMinorPersona(persona) && caption && containsMinorUnsafeContent(caption)) {
+  if (minorGuard && caption && containsMinorUnsafeContent(caption)) {
     caption = '';
   }
   if (!caption) {
@@ -161,6 +166,7 @@ async function generateContextualPhotoAndCaption(params: {
         mode: chat.mode,
         userDisplayName: user.display_name,
         userGender: user.gender,
+        userAge: user.age,
         context: contextRow,
         olderRecap,
       });
@@ -178,7 +184,7 @@ async function generateContextualPhotoAndCaption(params: {
         onToken: () => {},
       });
       const cleaned = formatImageReplyOneLiner(captionResult.fullText, prompt);
-      if (cleaned && !(isMinorPersona(persona) && containsMinorUnsafeContent(cleaned))) {
+      if (cleaned && !(minorGuard && containsMinorUnsafeContent(cleaned))) {
         caption = cleaned;
       }
       if (captionResult.promptTokens > 0 || captionResult.completionTokens > 0) {
@@ -283,13 +289,16 @@ export function createChatsRouter(db: DbClient): Router {
       return;
     }
 
-    if (parsed.data.mode === 'private' && (persona.age ?? 24) < 18) {
-      log.warn('Blocked private chat creation for under-18 persona', {
+    if (parsed.data.mode === 'private' && !isPrivateAllowed(persona, req.user!)) {
+      log.warn('Blocked private chat creation for under-18 user or persona', {
         userId: req.user!.id,
+        userAge: req.user!.age,
         personaId: persona.id,
         personaAge: persona.age,
       });
-      res.status(403).json({ error: 'Private mode is not allowed for personalities under 18.' });
+      res
+        .status(403)
+        .json({ error: 'Private mode is not allowed for users or personalities under 18.' });
       return;
     }
 
@@ -368,8 +377,9 @@ export function createChatsRouter(db: DbClient): Router {
       res.status(403).json({ error: R_RATED_RESTRICTION_MSG });
       return;
     }
-    if ((persona.age ?? 24) < 18 && chat.mode === 'private') {
+    if (!isPrivateAllowed(persona, req.user!) && chat.mode === 'private') {
       chat.mode = 'censored';
+      await db.execute('DELETE FROM messages WHERE chat_id = $1 AND is_private = 1', [chat.id]);
       await db.execute("UPDATE chats SET mode = 'censored' WHERE id = $1", [chat.id]);
     }
     const contextRow = await getChatContext(db, chat.id);
@@ -428,13 +438,17 @@ export function createChatsRouter(db: DbClient): Router {
           : 0
         : (chat.interactive_mode ?? 0);
 
-    if (nextMode === 'private' && (persona.age ?? 24) < 18) {
-      log.warn('Blocked switching to private mode for under-18 persona', {
+    if (nextMode === 'private' && !isPrivateAllowed(persona, req.user!)) {
+      log.warn('Blocked switching to private mode for under-18 user or persona', {
         chatId: chat.id,
         userId: req.user!.id,
+        userAge: req.user!.age,
         personaId: persona.id,
+        personaAge: persona.age,
       });
-      res.status(403).json({ error: 'Private mode is not allowed for personalities under 18.' });
+      res
+        .status(403)
+        .json({ error: 'Private mode is not allowed for users or personalities under 18.' });
       return;
     }
 
@@ -589,8 +603,8 @@ export function createChatsRouter(db: DbClient): Router {
       res.status(403).json({ error: R_RATED_RESTRICTION_MSG });
       return;
     }
-    const minorChat = isMinorPersona(persona);
-    const isPrivateTurn = chat.mode === 'private' && !minorChat ? 1 : 0;
+    const minorChat = isMinorPersona(persona) || (user.age ?? 18) < 18;
+    const isPrivateTurn = chat.mode === 'private' && isPrivateAllowed(persona, user) ? 1 : 0;
 
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -600,6 +614,7 @@ export function createChatsRouter(db: DbClient): Router {
       text: parsed.data.content,
       mode: chat.mode,
       userGender: user.gender,
+      userAge: user.age,
       persona,
     });
 
@@ -760,6 +775,7 @@ export function createChatsRouter(db: DbClient): Router {
       mode: chat.mode,
       userDisplayName: user.display_name,
       userGender: user.gender,
+      userAge: user.age,
       context: contextRow,
       olderRecap,
       interactiveMode: Number(chat.interactive_mode ?? 0) === 1,
@@ -804,7 +820,7 @@ export function createChatsRouter(db: DbClient): Router {
         await db.execute('DELETE FROM messages WHERE id = $1', [userMsgId]);
         writeSseEvent(res, 'warning', {
           warning:
-            'Warning: This personality is under 18. Replies asking for Private Chat or adult topics are blocked.',
+            'Warning: Private Chat and adult topics are strictly disabled when the user or personality is under 18.',
           trigger: 'hard_block',
         });
         res.end();
@@ -817,6 +833,7 @@ export function createChatsRouter(db: DbClient): Router {
           text: llmPhoto.imagePrompt,
           mode: chat.mode,
           userGender: user.gender,
+          userAge: user.age,
           persona,
         });
         if (!photoCheck.allowed) {
@@ -1008,7 +1025,7 @@ export function createChatsRouter(db: DbClient): Router {
       res.status(403).json({ error: R_RATED_RESTRICTION_MSG });
       return;
     }
-    const isPrivateTurn = chat.mode === 'private' && !isMinorPersona(persona) ? 1 : 0;
+    const isPrivateTurn = chat.mode === 'private' && isPrivateAllowed(persona, user) ? 1 : 0;
     const now = new Date().toISOString();
     const userMsgId = randomUUID();
     const userText = parsed.data.prompt.trim();
@@ -1017,6 +1034,7 @@ export function createChatsRouter(db: DbClient): Router {
       text: parsed.data.prompt,
       mode: chat.mode,
       userGender: user.gender,
+      userAge: user.age,
       persona,
     });
 
@@ -1192,7 +1210,7 @@ export function createChatsRouter(db: DbClient): Router {
       res.json({ skipped: true, reason: 'r_rated_restricted' });
       return;
     }
-    const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
+    const isPrivateTurn = chat.mode === 'private' && isPrivateAllowed(persona, user) ? 1 : 0;
     const contextRow = await getChatContext(db, chat.id);
     const allRecent = await db.query<{
       role: 'user' | 'assistant' | 'system';
@@ -1229,6 +1247,7 @@ export function createChatsRouter(db: DbClient): Router {
         mode: chat.mode,
         userDisplayName: user.display_name,
         userGender: user.gender,
+        userAge: user.age,
         context: contextRow,
         interactiveMode: interactiveActive,
       });
@@ -1250,7 +1269,8 @@ export function createChatsRouter(db: DbClient): Router {
       });
 
       const content = extractLlmPhotoTag(result.fullText).cleanedText || result.fullText.trim();
-      if (!content || (isMinorPersona(persona) && containsMinorUnsafeContent(content))) {
+      const minorIdle = isMinorPersona(persona) || (user.age ?? 18) < 18;
+      if (!content || (minorIdle && containsMinorUnsafeContent(content))) {
         if (content) {
           log.warn('Blocked unsafe idle self-reply for under-18 persona', {
             chatId: chat.id,

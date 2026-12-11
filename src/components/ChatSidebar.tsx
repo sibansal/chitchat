@@ -165,7 +165,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           {[
             { id: 'all', label: 'All' },
             { id: 'censored', label: 'Safe' },
-            { id: 'private', label: 'Private' },
+            ...((user.age ?? 18) >= 18 ? [{ id: 'private', label: 'Private' }] : []),
           ].map((pill) => (
             <button
               key={pill.id}

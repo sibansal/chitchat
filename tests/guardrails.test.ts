@@ -119,6 +119,21 @@ describe('Guardrail Engine', () => {
       expect(res.warning).toContain('under 18');
     }
   });
+
+  it('never invites private mode and uses warning-only block when userAge is under 18 even with 18+ persona', () => {
+    const res = evaluateGuardrail({
+      text: 'Open private chat and talk spicy',
+      mode: 'censored',
+      userGender: 'man',
+      userAge: 16,
+      persona: mockPersona,
+    });
+    expect(res.allowed).toBe(false);
+    expect(res.trigger).toBe('hard_block');
+    expect(res.suppressReply).toBe(true);
+    expect(res.reply).toBeUndefined();
+    expect(res.warning).toContain('under 18');
+  });
 });
 
 describe('Prompt Builder & Context Binding', () => {

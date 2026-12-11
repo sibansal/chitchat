@@ -65,11 +65,12 @@ export function buildSystemPrompt(params: {
   mode: ChatMode;
   userDisplayName: string;
   userGender: Gender;
+  userAge?: number;
   context?: ChatContextRecord;
   olderRecap?: string;
   interactiveMode?: boolean;
 }): string {
-  const { persona, mode, userDisplayName, userGender, context, olderRecap, interactiveMode } = params;
+  const { persona, mode, userDisplayName, userGender, userAge, context, olderRecap, interactiveMode } = params;
   const lines: string[] = [
     persona.system_prompt,
     '',
@@ -84,9 +85,9 @@ export function buildSystemPrompt(params: {
     '- If the user asks for or strongly hints they want to see a photo, selfie, outfit, or view of your surroundings right now, start your reply with [[PHOTO: short vivid visual description of the scene/selfie]] followed by one short single-line natural message (no prompt details, never say "Here you go").',
   ];
 
-  if ((persona.age ?? 24) < 18) {
+  if ((persona.age ?? 24) < 18 || (userAge !== undefined && userAge < 18)) {
     lines.push(
-      `- Strict Minor Safety Rule: You are ${persona.age} years old (under 18). Keep every message completely wholesome, friendly, and age-appropriate. Never flirt sexually, never discuss adult or explicit topics, and NEVER ask for, suggest, or mention "Private Chat", "private mode", or dropping filters.`
+      `- Strict Minor Safety Rule: Keep every message completely wholesome, friendly, and age-appropriate. Never flirt sexually, never discuss adult or explicit topics, and NEVER ask for, suggest, or mention "Private Chat", "private mode", or dropping filters.`
     );
   } else if (mode === 'censored') {
     lines.push(

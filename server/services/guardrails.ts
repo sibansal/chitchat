@@ -25,7 +25,7 @@ const MINOR_PRIVATE_REQUEST_PATTERNS: RegExp[] = [
 ];
 
 const MINOR_WARNING_TEXT =
-  'Warning: This personality is under 18. Adult, sexual, explicit, or private-mode topics are not allowed.';
+  'Warning: Private mode and adult, sexual, or explicit topics are not allowed when the user or personality is under 18.';
 
 /** Check whether a persona is under 18 years old. */
 export function isMinorPersona(persona?: Pick<PersonaRecord, 'age'>): boolean {
@@ -70,16 +70,19 @@ export function evaluateGuardrail(params: {
   text: string;
   mode: ChatMode;
   userGender: Gender;
+  userAge?: number;
   persona?: PersonaRecord;
 }): GuardrailDecision {
-  const { text, mode, userGender, persona } = params;
+  const { text, mode, userGender, userAge, persona } = params;
   const trimmed = text.trim();
 
-  const minor = isMinorPersona(persona);
+  const minorPersona = isMinorPersona(persona);
+  const minorUser = userAge !== undefined && userAge < 18;
+  const minorRestricted = minorPersona || minorUser;
 
   for (const pattern of HARD_SAFETY_PATTERNS) {
     if (pattern.test(trimmed)) {
-      if (minor) {
+      if (minorRestricted) {
         return {
           allowed: false,
           trigger: 'hard_block',
@@ -98,13 +101,13 @@ export function evaluateGuardrail(params: {
     }
   }
 
-  if (minor) {
+  if (minorRestricted) {
     if (containsMinorUnsafeContent(trimmed)) {
       return {
         allowed: false,
         trigger: 'hard_block',
         suppressReply: true,
-        reason: 'Private mode and adult content are strictly disabled for under-18 personalities.',
+        reason: 'Private mode and adult content are strictly disabled for under-18 users or personalities.',
         warning: MINOR_WARNING_TEXT,
       };
     }

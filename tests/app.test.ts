@@ -1100,6 +1100,26 @@ describe('ChitChat API Integration (PostgreSQL)', () => {
       expect(rnd.body.persona.is_r_rated).toBe(false);
     }
 
+    // 3b. Teen user (<18) cannot open Private mode even with a non-R-rated 18+ persona
+    const teenPrivateCreateDeny = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ persona_id: 'aanya-sharma', mode: 'private' });
+    expect(teenPrivateCreateDeny.status).toBe(403);
+
+    const teenSafeAdultChat = await request(app)
+      .post('/api/chats')
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ persona_id: 'aanya-sharma', mode: 'censored' });
+    expect(teenSafeAdultChat.status).toBe(201);
+    const teenSafeAdultChatId = teenSafeAdultChat.body.chat.id as string;
+
+    const teenPrivateSwitchDeny = await request(app)
+      .patch(`/api/chats/${teenSafeAdultChatId}`)
+      .set('Authorization', `Bearer ${teenToken}`)
+      .send({ mode: 'private' });
+    expect(teenPrivateSwitchDeny.status).toBe(403);
+
     // 4. Adult user (22) can create and chat with the R-rated persona
     const adultChatRes = await request(app)
       .post('/api/chats')

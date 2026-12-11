@@ -32,7 +32,7 @@ Both `docker/postgres/init.sql` and `server/db/database.ts` define the same 8 ta
 - `password_hash` (TEXT): Scrypt password hash (`salt:hash`).
 - `display_name` (TEXT): Name shown in chats.
 - `gender` (TEXT): `woman`, `man`, `trans`, `non_binary`, or `prefer_not_to_say`.
-- `age` (INTEGER): User age stored at signup (`13` to `120`, default `18`, locked after signup).
+- `age` (INTEGER): User age stored at signup (`13` to `120`, default `18`, locked after signup; accounts under `18` cannot access `private` mode or R-rated personalities).
 - `role` (TEXT): `user` or `admin`.
 - `preferred_theme` (TEXT): Nullable user theme override (`whatsapp`, `apple_liquid`, or NULL to follow admin default).
 - `token_quota` (INTEGER): Maximum monthly/allocated token budget.
