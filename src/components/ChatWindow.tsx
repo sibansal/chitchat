@@ -210,16 +210,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         return () => window.clearTimeout(timer);
       }
 
-      if (consecutiveAutoTurnsRef.current >= 5) {
+      if (consecutiveAutoTurnsRef.current >= 6) {
         return;
       }
 
+      const nextTrigger = consecutiveAutoTurnsRef.current >= 5 ? 'idle' : 'interactive';
       const timer = window.setTimeout(async () => {
         if (typeof document !== 'undefined' && document.hidden) return;
         if (inFlightPingRef.current) return;
         inFlightPingRef.current = true;
         try {
-          const res = await chatsApi.idlePing(chat.id, { trigger: 'interactive' });
+          const res = await chatsApi.idlePing(chat.id, { trigger: nextTrigger });
           if (res.reason === 'stopper' || res.conversationStopped) {
             setInteractivePaused(true);
           }

@@ -1122,8 +1122,10 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const parsedBody = idlePingSchema.safeParse(req.body);
+    const hasExplicitTrigger =
+      typeof req.body?.trigger === 'string' && parsedBody.success && Boolean(parsedBody.data);
     const requestedTrigger: InteractiveTrigger =
-      parsedBody.success && parsedBody.data ? parsedBody.data.trigger : 'idle';
+      hasExplicitTrigger && parsedBody.data ? parsedBody.data.trigger : 'idle';
 
     const chat = await getUserChatById(db, String(req.params.id), user.id);
     if (!chat) {
@@ -1136,8 +1138,11 @@ export function createChatsRouter(db: DbClient): Router {
       res.json({ skipped: true, reason: 'interactive_disabled' });
       return;
     }
-    const effectiveTrigger: InteractiveTrigger =
-      interactiveActive && requestedTrigger === 'idle' ? 'interactive' : requestedTrigger;
+    const effectiveTrigger: InteractiveTrigger = hasExplicitTrigger
+      ? requestedTrigger
+      : interactiveActive
+        ? 'interactive'
+        : 'idle';
 
     const persona = (await getPersonaById(db, chat.persona_id))!;
     const isPrivateTurn = chat.mode === 'private' && (persona.age ?? 24) >= 18 ? 1 : 0;
@@ -1165,7 +1170,7 @@ export function createChatsRouter(db: DbClient): Router {
     }
 
     const consecutiveAiTurns = countTrailingAssistantTurns(allRecent);
-    if (interactiveActive && consecutiveAiTurns >= 6) {
+    if (interactiveActive && consecutiveAiTurns >= 8) {
       res.json({ skipped: true, reason: 'max_nudges' });
       return;
     }

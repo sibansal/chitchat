@@ -78,7 +78,16 @@ describe('Interactive Mode Stoppers & Prompt Builder', () => {
       consecutiveAiTurns: 2,
       styleSeed: 1,
     });
-    expect(interactivePrompt).toContain('Interactive live texting mode');
-    expect(interactivePrompt).toContain('different from your previous message');
+    expect(interactivePrompt).toContain('Keep the conversation flowing naturally');
+    expect(interactivePrompt).toContain('Never ask "still there?"');
+    expect(interactivePrompt).toContain('Move the topic forward');
+
+    const idleCheckinPrompt = buildInteractivePrompt({
+      userDisplayName: 'Alex',
+      trigger: 'idle',
+      consecutiveAiTurns: 5,
+    });
+    expect(idleCheckinPrompt).toContain('30 seconds');
+    expect(idleCheckinPrompt).toContain('still there?');
   });
 });

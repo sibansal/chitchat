@@ -85,13 +85,13 @@ export function countTrailingAssistantTurns(
 }
 
 const INTERACTIVE_STYLES = [
-  'Double-text one quick, natural follow-up thought or extra detail connected to the moment.',
-  'Ask one brief, curious casual question like someone chatting live in the moment.',
-  'Share a tiny spontaneous reaction, mood update, or observation that fits the setting.',
-  'Send a short, playful check-in noticing the brief pause in a relaxed everyday voice.',
+  'Send a quick second thought or extra detail that naturally continues what you were just talking about.',
+  'Ask a short, genuinely curious follow-up question to keep this exact topic moving forward.',
+  'Drop a spontaneous related reaction, small personal story, or playful opinion connected to the conversation or setting.',
+  'Add a warm or teasing remark that builds directly on the current topic.',
 ];
 
-/** Build an in-character prompt for 30s idle, 5s interactive follow-ups, or >15s long typing. */
+/** Build an in-character prompt for 30s idle check-ins, 5s conversation turns, or >15s long typing. */
 export function buildInteractivePrompt(opts: {
   userDisplayName: string;
   trigger: InteractiveTrigger;
@@ -102,7 +102,7 @@ export function buildInteractivePrompt(opts: {
 
   if (trigger === 'typing_too_long') {
     return (
-      `[System instruction: ${userDisplayName} started typing a reply and has been typing or pausing mid-message for a little while without sending it yet. ` +
+      `[System instruction: ${userDisplayName} started typing a reply and has been typing or pausing mid-message for over 15 seconds without sending it yet. ` +
       `Send ONE short, casual, playful human text (4 to 16 words, single line) noticing they are taking a moment to type or teasing gently about what they are writing. ` +
       `Stay completely in character and never mention timers, typing indicators, prompts, or being an AI.]`
     );
@@ -116,20 +116,20 @@ export function buildInteractivePrompt(opts: {
     const pickedStyle = INTERACTIVE_STYLES[idx];
     const followUpHint =
       consecutiveAiTurns >= 2
-        ? 'Keep it extra light and different from your previous message so it does not sound repetitive.'
-        : 'Keep the live texting pace flowing naturally.';
+        ? 'Move the topic forward or introduce a natural related angle so it never feels repetitive.'
+        : 'Keep the conversation momentum going naturally like a close friend.';
 
     return (
-      `[System instruction: Interactive live texting mode is active and ${userDisplayName} has not replied yet. ` +
+      `[System instruction: Keep the conversation flowing naturally with ${userDisplayName} by sending one short casual follow-up message rooted in the current topic, scenario, or shared details. ` +
       `${pickedStyle} ${followUpHint} ` +
-      `Write ONLY 1 very short natural text message (5 to 20 words max, lowercase/casual punctuation is okay if in character). ` +
-      `Never mention timers, inactivity, interactive mode, or being an AI.]`
+      `IMPORTANT: Never ask "still there?", "are you there?", "you still around?", "did you go quiet?", or "hello?". Do not mention waiting, pauses, silence, timers, or being an AI. ` +
+      `Write ONLY 1 short natural text (6 to 22 words).]`
     );
   }
 
   return (
-    `[System instruction: ${userDisplayName} has had this chat open quietly for over 30 seconds without sending a message. ` +
-    `Send one short, natural, warm in-character follow-up text (1 to 2 sentences) checking in or sharing a casual thought related to the conversation or setting. ` +
-    `Never mention timers, inactivity, or being an AI.]`
+    `[System instruction: ${userDisplayName} has not sent a message for 30 seconds. ` +
+    `Send one short, natural, warm in-character check-in (1 to 2 sentences) like "still there?" or wondering if they got distracted, connected gently to the conversation or setting. ` +
+    `Never mention timers, inactivity counters, or being an AI.]`
   );
 }
